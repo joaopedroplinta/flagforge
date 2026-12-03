@@ -1,0 +1,163 @@
+/* Spotlight guided tour (driver.js) — loaded lazily by useTour() only when a tour opens. */
+.driver-popover.ff-tour-popover {
+    max-width: min(23rem, calc(100vw - 2rem));
+    padding: 1.25rem;
+    border: 1px solid var(--ad-border-strong);
+    border-radius: 12px;
+    background-color: var(--ad-surface);
+    color: var(--ad-ink);
+    font-family: var(--font-sans);
+    box-shadow: 0 18px 48px -12px rgba(18, 17, 16, 0.28);
+}
+
+.ff-tour-popover .driver-popover-title {
+    padding-right: 2rem;
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.3;
+    color: var(--ad-ink);
+}
+
+.ff-tour-popover .driver-popover-description {
+    margin-top: 0.45rem;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.55;
+    color: var(--ad-ink-muted);
+}
+
+.ff-tour-popover .driver-popover-close-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 8px;
+    font-size: 1.25rem;
+    color: var(--ad-ink-muted);
+    cursor: pointer;
+}
+
+.ff-tour-popover .driver-popover-close-btn:hover,
+.ff-tour-popover .driver-popover-close-btn:focus-visible {
+    background-color: var(--ad-bg);
+    color: var(--ad-ink);
+}
+
+.ff-tour-popover .driver-popover-footer {
+    flex-wrap: wrap;
+    gap: 0.625rem;
+    margin-top: 0.875rem;
+}
+
+.ff-tour-popover .driver-popover-progress-text {
+    flex-basis: 100%;
+    text-align: left;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--ad-accent);
+}
+
+.ff-tour-popover .driver-popover-navigation-btns {
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    justify-content: flex-end;
+}
+
+.ff-tour-popover .driver-popover-navigation-btns button + button {
+    margin-left: 0;
+}
+
+.ff-tour-popover .driver-popover-footer-btn {
+    min-height: 2.25rem;
+    padding: 0 0.875rem;
+    border: 1px solid var(--ad-border-strong);
+    border-radius: 8px;
+    background-color: var(--ad-surface);
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 2.15rem;
+    color: var(--ad-ink);
+    text-shadow: none;
+    cursor: pointer;
+}
+
+.ff-tour-popover .driver-popover-footer-btn:hover,
+.ff-tour-popover .driver-popover-footer-btn:focus-visible {
+    background-color: var(--ad-bg);
+}
+
+.ff-tour-popover .driver-popover-next-btn {
+    border-color: var(--ad-accent);
+    background-color: var(--ad-accent);
+    color: var(--ad-accent-ink);
+}
+
+.ff-tour-popover .driver-popover-next-btn:hover,
+.ff-tour-popover .driver-popover-next-btn:focus-visible {
+    border-color: var(--ad-accent-hover);
+    background-color: var(--ad-accent-hover);
+    color: var(--ad-accent-ink);
+}
+
+.ff-tour-popover .ff-tour-skip {
+    margin-right: auto;
+    border-color: transparent;
+    background-color: transparent;
+    color: var(--ad-ink-muted);
+    padding-left: 0.25rem;
+}
+
+.ff-tour-popover .ff-tour-skip:hover,
+.ff-tour-popover .ff-tour-skip:focus-visible {
+    background-color: var(--ad-bg);
+    color: var(--ad-ink);
+}
+
+.ff-tour-popover :is(button):focus-visible {
+    outline: 2px solid var(--ad-accent);
+    outline-offset: 2px;
+}
+
+.ff-tour-popover .driver-popover-arrow-side-left {
+    border-left-color: var(--ad-surface);
+}
+.ff-tour-popover .driver-popover-arrow-side-right {
+    border-right-color: var(--ad-surface);
+}
+.ff-tour-popover .driver-popover-arrow-side-top {
+    border-top-color: var(--ad-surface);
+}
+.ff-tour-popover .driver-popover-arrow-side-bottom {
+    border-bottom-color: var(--ad-surface);
+}
+
+.ff-tour-progress {
+    display: block;
+    width: 100%;
+    height: 0.3125rem;
+    margin-top: 0.75rem;
+    appearance: none;
+    overflow: hidden;
+    border: 0;
+    border-radius: 9999px;
+    background-color: var(--ad-surface-subtle);
+    color: var(--ad-accent);
+}
+
+.ff-tour-progress::-webkit-progress-bar {
+    background-color: var(--ad-surface-subtle);
+}
+.ff-tour-progress::-webkit-progress-value {
+    background-color: var(--ad-accent);
+    border-radius: 9999px;
+}
+.ff-tour-progress::-moz-progress-bar {
+    background-color: var(--ad-accent);
+    border-radius: 9999px;
+}

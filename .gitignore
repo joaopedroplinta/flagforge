@@ -1,0 +1,23 @@
+.env
+.DS_Store
+*.log
+
+# Go build artifacts
+control-plane/app
+control-plane/bin/
+
+# Rust build artifacts
+eval-engine/target/
+
+# Node & Vite
+**/node_modules/
+**/public/build/
+**/public/hot
+**/bootstrap/ssr/
+
+# Local tooling & credentials
+.artic-design/
+.lagune/
+control-plane/storage/app/demo-credentials.txt
+control-plane/storage/logs/*
+eval-engine/storage/logs/*
