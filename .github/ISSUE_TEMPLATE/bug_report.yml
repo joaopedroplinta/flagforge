@@ -1,0 +1,56 @@
+name: Bug Report
+description: Report a defect in the Control Plane, Evaluation Engine, or SDK
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected component
+      options:
+        - Control Plane (Go / Inertia / React)
+        - Evaluation Engine (Rust / Redis Lua)
+        - Official JS/TS SDK (@flagforge/sdk)
+        - Docker / Infrastructure / CI
+        - Documentation
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear summary of the unexpected behavior.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Minimal steps, curl command, or test case to trigger the bug.
+      placeholder: |
+        1. Create a flag in ...
+        2. Send POST /api/v1/evaluate with ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What you expected to happen instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Go version, Rust version, Node.js version, browser (if UI).
+      placeholder: |
+        - OS: Ubuntu 24.04
+        - Go: 1.27
+        - Rust: 1.99
+        - Node.js: 22

@@ -1,0 +1,39 @@
+name: Feature Request
+description: Propose a new capability or improvement for FlagForge
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Target area
+      options:
+        - Control Plane (Go / Inertia / React)
+        - Evaluation Engine (Rust / Redis Lua)
+        - Official JS/TS SDK (@flagforge/sdk)
+        - Observability / Benchmarks / CI
+        - Documentation
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+      description: What use case or limitation does this feature address?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the API, UI, or architectural behavior you have in mind.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Any workarounds or alternative designs you evaluated.

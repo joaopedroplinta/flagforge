@@ -137,3 +137,15 @@ Medições obtidas em Ubuntu 26.04 x86_64 com Docker local (PostgreSQL 17 + Redi
 - Headers de segurança (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy` e `HSTS` em HTTPS), templates `.env.example` com `APP_DEBUG=false` e `SESSION_ENCRYPT=true`, `statement_timeout=5000ms` e script de provisionamento de role PostgreSQL `flagforge_app` com menor privilégio.
 - CORS explícito por allowlist via `CORS_ALLOWED_ORIGINS` no Evaluation Engine; playground proxy usa apenas `EVAL_ENGINE_URL` configurada no servidor (sem SSRF e sem seguir redirects).
 - Containers Docker pinados por digest SHA-256, executando sem root (`70:70` e `999:999`), `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, bind restrito a `127.0.0.1` e GitHub Actions pinadas por SHA completo de 40 caracteres.
+
+## Contribuindo
+
+Contribuições são bem-vindas. Antes de abrir um pull request, leia:
+
+- [Guia de Contribuição](CONTRIBUTING.md)
+- [Código de Conduta](CODE_OF_CONDUCT.md)
+- [Política de Segurança](SECURITY.md)
+
+## Licença
+
+Distribuído sob a licença **MIT**. Veja [LICENSE](LICENSE) para mais detalhes.
