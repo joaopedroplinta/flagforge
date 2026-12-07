@@ -6,6 +6,20 @@ Plataforma de **Feature Flags, Rollout Progressivo e Controle de Quotas por Plan
 
 Times de produto em SaaS B2B precisam ligar/desligar funcionalidades sem deploy (kill switch), liberar recursos gradualmente por porcentagem ou segmento (canary rollout), rodar testes A/B consistentes por usuário e aplicar limites de uso (rate limit por minuto e quota mensal por plano) — sem acoplar latência de banco de dados na rota crítica das aplicações clientes.
 
+## Interface
+
+### Landing Page e Simulador Interativo do Motor
+
+![FlagForge Landing Page e Simulador](docs/screenshots/01-landing.png)
+
+### Painel de Feature Flags, Rollout e Promoção entre Ambientes
+
+![FlagForge Dashboard de Feature Flags](docs/screenshots/02-dashboard-flags.png)
+
+### Live Rust Engine (Cache L1, Latência e Rajada Atômica no Redis Lua)
+
+![FlagForge Live Rust Engine Playground](docs/screenshots/03-live-playground.png)
+
 ## Arquitetura (Control Plane vs Data Plane)
 
 ```mermaid
