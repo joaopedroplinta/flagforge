@@ -107,6 +107,12 @@ flagforge/
 
 4. **Acessar o painel:** abra `http://127.0.0.1:8000`, faça login (ou crie uma nova conta em `/register` para provisionar um workspace completo na hora) e teste as flags na aba **Live Rust Engine**.
 
+## Deploy em Produção (Fly.io + Neon + Upstash)
+
+O repositório já inclui `Dockerfile` multi-stage e `fly.toml` para ambos os serviços na região `gru` (São Paulo), comunicando-se via rede privada WireGuard (`http://flagforge-eval-engine.internal:8001`).
+
+Siga o passo a passo completo em [docs/DEPLOY_FLY.md](docs/DEPLOY_FLY.md).
+
 ## Testes Automatizados
 
 ```bash

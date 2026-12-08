@@ -1,0 +1,49 @@
+# Fly.io configuration for FlagForge Control Plane (Laravel for Go + Inertia React)
+# See docs/DEPLOY_FLY.md for Neon (Postgres) + Upstash (Redis) setup instructions.
+
+app = 'flagforge-control-plane'
+primary_region = 'gru'
+
+[build]
+  dockerfile = 'Dockerfile'
+
+[deploy]
+  release_command = './flagforge-control-plane migrate --force'
+
+[env]
+  APP_NAME = 'FlagForge'
+  APP_ENV = 'production'
+  APP_DEBUG = 'false'
+  LOG_CHANNEL = 'stderr'
+  LOG_LEVEL = 'info'
+  SESSION_DRIVER = 'database'
+  SESSION_ENCRYPT = 'true'
+  SESSION_SECURE_COOKIE = 'true'
+  SESSION_SAME_SITE = 'lax'
+  CACHE_STORE = 'database'
+  QUEUE_CONNECTION = 'database'
+  REDIS_DB = '0'
+  REDIS_CACHE_DB = '0'
+  INERTIA_SSR = 'false'
+  EVAL_ENGINE_URL = 'http://flagforge-eval-engine.internal:8001'
+  ENABLE_EMBEDDED_WORKER = 'true'
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ['app']
+
+  [[http_service.checks]]
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '10s'
+    method = 'GET'
+    path = '/'
+
+[[vm]]
+  memory = '256mb'
+  cpu_kind = 'shared'
+  cpus = 1

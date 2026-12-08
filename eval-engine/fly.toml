@@ -1,0 +1,43 @@
+# Fly.io configuration for FlagForge Evaluation Engine (Laravel for Rust / Tokio + Axum)
+# Deployed in gru (Sao Paulo) and reachable privately via http://flagforge-eval-engine.internal:8001
+
+app = 'flagforge-eval-engine'
+primary_region = 'gru'
+
+[build]
+  dockerfile = 'Dockerfile'
+
+[env]
+  APP_NAME = 'FlagForge-Engine'
+  APP_ENV = 'production'
+  APP_DEBUG = 'false'
+  SERVER_PORT = '8001'
+  LOG_CHANNEL = 'stderr'
+  LOG_LEVEL = 'info'
+  DB_CONNECTION = 'postgres'
+  DB_STATEMENT_TIMEOUT_MS = '5000'
+  REDIS_DB = '0'
+  REDIS_CACHE_DB = '0'
+  CACHE_STORE = 'database'
+  QUEUE_CONNECTION = 'database'
+  ENABLE_EMBEDDED_WORKER = 'true'
+
+[http_service]
+  internal_port = 8001
+  force_https = true
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ['app']
+
+  [[http_service.checks]]
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '10s'
+    method = 'GET'
+    path = '/api/v1/health'
+
+[[vm]]
+  memory = '256mb'
+  cpu_kind = 'shared'
+  cpus = 1
