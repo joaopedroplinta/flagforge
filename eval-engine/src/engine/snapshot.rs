@@ -61,7 +61,7 @@ fn write_l1(api_key_hash: &str, snapshot: Arc<EnvironmentSnapshot>) {
 
 fn ensure_pubsub_listener() {
     PUBSUB_STARTED.call_once(|| {
-        tokio::spawn(async {
+        laravel::task::spawn(async {
             loop {
                 match redis::default_connection() {
                     Ok(conn) => match conn.subscribe(SNAPSHOT_INVALIDATE_CHANNEL).await {

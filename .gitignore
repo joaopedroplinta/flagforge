@@ -21,3 +21,5 @@ eval-engine/target/
 control-plane/storage/app/demo-credentials.txt
 control-plane/storage/logs/*
 eval-engine/storage/logs/*
+.neon
+node_modules/
