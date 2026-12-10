@@ -1,34 +1,72 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# FlagForge — Control Plane
 
-## About Laravel
+Painel de operação do FlagForge, feito em **Laravel for Go** + Inertia v3 + React 19 + TypeScript + Tailwind v4. Ele cuida de tudo que é escrita: contas, projetos, ambientes, flags, API keys, rollouts, webhooks e auditoria. Também publica o snapshot de cada ambiente no Redis para o [Evaluation Engine](../eval-engine/README.md).
 
-Laravel for Go is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:
+Visão geral da arquitetura, decisões de segurança e benchmarks: [README principal](../README.md).
 
-- [Simple, fast routing engine](https://laravel.com/go/docs/routing).
-- Expressive [request validation](https://laravel.com/go/docs/validation).
-- Multiple back-ends for [session](https://laravel.com/go/docs/session) and [cache](https://laravel.com/go/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/go/docs/models).
-- Database agnostic [schema migrations](https://laravel.com/go/docs/migrations).
-- [Robust background job processing](https://laravel.com/go/docs/queues).
-- [Concurrent task management](https://laravel.com/go/docs/tasks).
-- [Durable, fault-tolerant workflows](https://laravel.com/go/docs/workflows).
-- [Real-time event broadcasting](https://laravel.com/go/docs/broadcasting).
-- Modern full-stack frontend integration with [Inertia](https://laravel.com/go/docs/inertia).
+## Responsabilidades
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- Autenticação por sessão, 2FA TOTP com códigos de recuperação e rate limiting de login e cadastro.
+- CRUD de projetos, ambientes (`prod`, `staging`, `dev`) e feature flags, com isolamento por dono (`404` para acesso de outro tenant).
+- Promoção de flags entre ambientes, audit log com diff `before`/`after` e rollback.
+- Rollout progressivo com Durable Workflows (`workflows/progressive_rollout.go`) e auto-abort por taxa de erro.
+- API keys geradas com `crypto/rand` e armazenadas só como hash SHA-256.
+- Webhooks assinados com HMAC-SHA256, entregues pela fila e protegidos contra SSRF.
+- Playground que faz proxy autenticado para o Evaluation Engine.
 
-## Learning Laravel
+## Estrutura
 
-Laravel for Go has extensive and thorough [documentation](https://laravel.com/go/docs), making it a breeze to get started with the framework. If you're new to Laravel for Go, start with the [installation guide](https://laravel.com/go/docs/installation).
+| Pasta | Conteúdo |
+| --- | --- |
+| `routes/` | Rotas web |
+| `handlers/` | Controllers HTTP |
+| `actions/` | Regras de negócio (snapshot, webhooks, seed do workspace) |
+| `models/` | Models do ORM |
+| `jobs/`, `workflows/` | Fila e Durable Workflows |
+| `database/` | Migrations e seeders |
+| `resources/js/` | Frontend Inertia + React (páginas, componentes, i18n PT-BR/EN) |
+| `tests/feature/` | Testes HTTP e de workflow |
 
-## Code of Conduct
+## Desenvolvimento
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Pré-requisitos e infraestrutura local (PostgreSQL + Redis) estão no [README principal](../README.md#como-rodar-localmente).
 
-## Security Vulnerabilities
+```bash
+cp .env.example .env   # ajuste DATABASE_URL, REDIS_URL e EVAL_ENGINE_URL
+npm ci
+laravel migrate        # o schema é compartilhado com o Evaluation Engine
+npm run dev            # servidor Go + worker da fila + Vite em http://127.0.0.1:8000
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Verificações
 
-## License
+```bash
+go vet ./...
+go test ./...
+npm run types:check
+npm run build
+```
 
-Laravel for Go is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Configuração
+
+As variáveis estão documentadas em `.env.example`. As principais:
+
+| Variável | Uso |
+| --- | --- |
+| `APP_URL` | URL pública do painel (também define o host aceito) |
+| `DATABASE_URL` | PostgreSQL |
+| `REDIS_URL` | Snapshots, Pub/Sub de invalidação e cache |
+| `EVAL_ENGINE_URL` | URL do Evaluation Engine usada pelo playground |
+| `TRUSTED_PROXIES` | CIDRs de proxies confiáveis (necessário atrás do Fly Proxy) |
+
+## Deploy
+
+`Dockerfile` e `fly.toml` prontos para Fly.io. Passo a passo em [docs/DEPLOY_FLY.md](../docs/DEPLOY_FLY.md).
+
+## Segurança
+
+Não abra issue pública para vulnerabilidades. Siga a [política de segurança](../SECURITY.md).
+
+## Licença
+
+MIT. Veja [LICENSE](../LICENSE). O esqueleto da aplicação vem do Laravel for Go, também MIT ([LICENSE.md](LICENSE.md)).

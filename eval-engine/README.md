@@ -1,34 +1,74 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# FlagForge — Evaluation Engine
 
-## About Laravel
+Data plane do FlagForge, feito em **Laravel for Rust** (Tokio + Axum). Ele responde às avaliações de flags das aplicações clientes. Lê o snapshot publicado pelo [Control Plane](../control-plane/README.md), aplica rate limit e quota mensal de forma atômica e grava telemetria fora do caminho crítico. É estritamente headless: sem rotas web, sessão ou Inertia.
 
-Laravel for Rust is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:
+Visão geral da arquitetura, decisões de segurança e benchmarks: [README principal](../README.md).
 
-- [Simple, fast routing engine](https://laravel.com/rust/docs/routing).
-- Modern frontends in React or Vue with [Inertia](https://laravel.com/rust/docs/inertia).
-- Expressive [request validation](https://laravel.com/rust/docs/validation).
-- Multiple back-ends for [session](https://laravel.com/rust/docs/session) and [cache](https://laravel.com/rust/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/rust/docs/models).
-- Database agnostic [schema migrations](https://laravel.com/rust/docs/migrations).
-- [Robust background job processing](https://laravel.com/rust/docs/queues).
-- [Concurrent task management](https://laravel.com/rust/docs/tasks).
-- [Durable, fault-tolerant workflows](https://laravel.com/rust/docs/workflows).
-- [Real-time event broadcasting](https://laravel.com/rust/docs/broadcasting).
+## API
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Autenticação por API key do ambiente, no header `X-API-Key` ou `Authorization: Bearer <chave>`.
 
-## Learning Laravel
+| Método | Rota | Descrição |
+| --- | --- | --- |
+| `POST` | `/api/v1/evaluate` | Avalia uma flag para um usuário |
+| `POST` | `/api/v1/evaluate/batch` | Avalia até 50 flags em uma chamada |
+| `POST` | `/api/v1/telemetry/error` | Reporta erro para o auto-abort do rollout |
+| `GET` | `/api/v1/health` | Health check |
 
-Laravel for Rust has extensive and thorough [documentation](https://laravel.com/rust/docs), making it a breeze to get started with the framework. If you're new to Laravel for Rust, start with the [installation guide](https://laravel.com/rust/docs/installation).
+```bash
+curl -X POST http://127.0.0.1:8001/api/v1/evaluate \
+  -H "X-API-Key: ff_prod_..." \
+  -H "Content-Type: application/json" \
+  -d '{"flag_key":"ai-checkout","user_id":"u-42","tenant_id":"acme","plan":"pro"}'
+```
 
-## Code of Conduct
+As respostas trazem `X-Cache-Layer` (`l1`, `redis` ou `postgres`), `X-Snapshot-Version`, `X-RateLimit-*` e `X-Quota-*`. Quando o limite é atingido, a resposta é `429` com `Retry-After`.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Como funciona
 
-## Security Vulnerabilities
+1. **Cache L1** em memória, invalidado em tempo real via Redis Pub/Sub (`flagforge:snapshots:invalidated`), com fallback para Redis e PostgreSQL.
+2. **Avaliação determinística** por `SHA-256(flag_key:user_id)`: o mesmo usuário cai sempre no mesmo bucket e na mesma variação.
+3. **Rate limit por minuto e quota mensal** checados e incrementados em um único script Lua (`src/engine/quota.rs`), sem race condition.
+4. **Telemetria** gravada pelo job `RecordTelemetry` em um worker de fila separado.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Desenvolvimento
 
-## License
+Pré-requisitos e infraestrutura local (PostgreSQL + Redis) estão no [README principal](../README.md#como-rodar-localmente).
 
-Laravel for Rust is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```bash
+cp .env.example .env   # ajuste DATABASE_URL, REDIS_URL e CORS_ALLOWED_ORIGINS
+npm ci
+# o schema é criado pelo Control Plane (make migrate na raiz)
+npm run dev            # API em http://127.0.0.1:8001 + worker de telemetria
+```
+
+## Verificações
+
+```bash
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+## Configuração
+
+As variáveis estão documentadas em `.env.example`. As principais:
+
+| Variável | Uso |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL (fallback de snapshot e telemetria) |
+| `DB_STATEMENT_TIMEOUT_MS` | Timeout de query |
+| `REDIS_URL` | Snapshots, Pub/Sub, rate limit e quota |
+| `CORS_ALLOWED_ORIGINS` | Allowlist explícita de origens |
+| `TRUSTED_PROXIES` | CIDRs de proxies confiáveis |
+
+## Deploy
+
+`Dockerfile` e `fly.toml` prontos para Fly.io. Passo a passo em [docs/DEPLOY_FLY.md](../docs/DEPLOY_FLY.md).
+
+## Segurança
+
+Não abra issue pública para vulnerabilidades. Siga a [política de segurança](../SECURITY.md).
+
+## Licença
+
+MIT. Veja [LICENSE](../LICENSE). O esqueleto da aplicação vem do Laravel for Rust, também MIT ([LICENSE.md](LICENSE.md)).
