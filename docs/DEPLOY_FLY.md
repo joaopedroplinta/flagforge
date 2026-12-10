@@ -1,12 +1,12 @@
 # Deploy em Producao: Fly.io + Neon + Upstash
 
-Este guia sobe os dois planos do **FlagForge** na regiao `gru` (Sao Paulo) do **Fly.io** com rede privada WireGuard entre Control Plane e Evaluation Engine, usando **Neon** (PostgreSQL free tier) e **Upstash** (Redis free tier).
+Este guia sobe os dois planos do **FlagForge** na regiao `gru` (Sao Paulo) do **Fly.io**, usando **Neon** (PostgreSQL free tier) e **Upstash** (Redis free tier).
 
 ## Arquitetura de Producao
 
 - **Control Plane (`flagforge-control-plane`):** Fly Machine `shared-cpu-1x` (256 MB) rodando Laravel for Go + Inertia React + worker embutido (`queue:work` para webhooks e durable workflows).
 - **Evaluation Engine (`flagforge-eval-engine`):** Fly Machine `shared-cpu-1x` (256 MB) rodando Laravel for Rust (Tokio + Axum) + cache L1 com Pub/Sub + worker `RecordTelemetry`.
-- **Rede Privada WireGuard:** O Control Plane envia avaliacoes do Live Playground diretamente para `http://flagforge-eval-engine.internal:8001` sem sair da rede privada do Fly.io.
+- **Control Plane -> Engine via HTTPS:** O Live Playground chama `https://flagforge-eval-engine.fly.dev`. Passar pelo Fly Proxy acorda a maquina do motor quando o auto-stop a desligou; o endereco privado `.internal` nao acorda maquinas paradas, e o Flycast e so HTTP (conflita com `force_https`).
 - **PostgreSQL (Neon):** Banco compartilhado via TLS (`sslmode=require`), com migrations executadas automaticamente no `release_command` do `control-plane/fly.toml`.
 - **Redis (Upstash):** Snapshots JSON, invalidacao Pub/Sub (`flagforge:snapshots:invalidated`) e script Lua atomico de RPM/quota via `rediss://`.
 
@@ -61,7 +61,7 @@ curl https://flagforge-eval-engine.fly.dev/api/v1/health
 
 ## 2. Subir o Control Plane (Go + React)
 
-Se voce alterou o nome do app do `eval-engine`, atualize `EVAL_ENGINE_URL` em `control-plane/fly.toml` para `http://<SEU_APP_RUST>.internal:8001`.
+Se voce alterou o nome do app do `eval-engine`, atualize `EVAL_ENGINE_URL` em `control-plane/fly.toml` para `https://<SEU_APP_RUST>.fly.dev`.
 
 ```bash
 cd ../control-plane
@@ -85,7 +85,7 @@ fly deploy
 ## 3. Verificacao Pos-Deploy
 
 1. Abra `https://flagforge-control-plane.fly.dev` e crie uma conta em `/register` (o cadastro ja provisiona automaticamente um projeto inicial, 3 ambientes e 3 flags de demonstracao).
-2. Abra a aba **Motor Rust ao Vivo** e clique em **Avaliar 1x** e **Rajada x15** para confirmar a comunicacao privada WireGuard, o header `X-Cache-Layer: l1` e o bloqueio `429 Too Many Requests`.
+2. Abra a aba **Motor Rust ao Vivo** e clique em **Avaliar 1x** e **Rajada x15** para confirmar a comunicacao Control Plane -> Engine, o header `X-Cache-Layer: l1` e o bloqueio `429 Too Many Requests`.
 3. Atualize o campo **Website** (`homepageUrl`) no repositorio do GitHub:
    ```bash
    gh repo edit joaopedroplinta/flagforge --homepage "https://flagforge-control-plane.fly.dev"

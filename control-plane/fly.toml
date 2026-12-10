@@ -25,7 +25,7 @@ primary_region = 'gru'
   REDIS_DB = '0'
   REDIS_CACHE_DB = '0'
   INERTIA_SSR = 'false'
-  EVAL_ENGINE_URL = 'http://flagforge-eval-engine.internal:8001'
+  EVAL_ENGINE_URL = 'https://flagforge-eval-engine.fly.dev'
   ENABLE_EMBEDDED_WORKER = 'true'
 
 [http_service]
@@ -42,6 +42,8 @@ primary_region = 'gru'
     grace_period = '10s'
     method = 'GET'
     path = '/'
+    [http_service.checks.headers]
+      Host = 'flagforge-control-plane.fly.dev'
 
 [[vm]]
   memory = '256mb'
