@@ -1,18 +1,20 @@
 # FlagForge — Evaluation Engine
 
-Data plane do FlagForge, feito em **Laravel for Rust** (Tokio + Axum). Ele responde às avaliações de flags das aplicações clientes. Lê o snapshot publicado pelo [Control Plane](../control-plane/README.md), aplica rate limit e quota mensal de forma atômica e grava telemetria fora do caminho crítico. É estritamente headless: sem rotas web, sessão ou Inertia.
+**English** · [Português](README.pt-BR.md)
 
-Visão geral da arquitetura, decisões de segurança e benchmarks: [README principal](../README.md).
+FlagForge's data plane, built with **Laravel for Rust** (Tokio + Axum). It answers flag evaluations from client applications. It reads the snapshot published by the [Control Plane](../control-plane/README.md), enforces rate limit and monthly quota atomically, and records telemetry off the critical path. It is strictly headless: no web routes, session or Inertia.
+
+Architecture overview, security decisions and benchmarks: [main README](../README.md).
 
 ## API
 
-Autenticação por API key do ambiente, no header `X-API-Key` ou `Authorization: Bearer <chave>`.
+Authenticate with the environment's API key, in the `X-API-Key` header or as `Authorization: Bearer <key>`.
 
-| Método | Rota | Descrição |
+| Method | Route | Description |
 | --- | --- | --- |
-| `POST` | `/api/v1/evaluate` | Avalia uma flag para um usuário |
-| `POST` | `/api/v1/evaluate/batch` | Avalia até 50 flags em uma chamada |
-| `POST` | `/api/v1/telemetry/error` | Reporta erro para o auto-abort do rollout |
+| `POST` | `/api/v1/evaluate` | Evaluate one flag for a user |
+| `POST` | `/api/v1/evaluate/batch` | Evaluate up to 50 flags in one call |
+| `POST` | `/api/v1/telemetry/error` | Report an error for rollout auto-abort |
 | `GET` | `/api/v1/health` | Health check |
 
 ```bash
@@ -22,53 +24,53 @@ curl -X POST http://127.0.0.1:8001/api/v1/evaluate \
   -d '{"flag_key":"ai-checkout","user_id":"u-42","tenant_id":"acme","plan":"pro"}'
 ```
 
-As respostas trazem `X-Cache-Layer` (`l1`, `redis` ou `postgres`), `X-Snapshot-Version`, `X-RateLimit-*` e `X-Quota-*`. Quando o limite é atingido, a resposta é `429` com `Retry-After`.
+Responses carry `X-Cache-Layer` (`l1`, `redis` or `postgres`), `X-Snapshot-Version`, `X-RateLimit-*` and `X-Quota-*`. When a limit is hit, the response is `429` with `Retry-After`.
 
-## Como funciona
+## How It Works
 
-1. **Cache L1** em memória, invalidado em tempo real via Redis Pub/Sub (`flagforge:snapshots:invalidated`), com fallback para Redis e PostgreSQL.
-2. **Avaliação determinística** por `SHA-256(flag_key:user_id)`: o mesmo usuário cai sempre no mesmo bucket e na mesma variação.
-3. **Rate limit por minuto e quota mensal** checados e incrementados em um único script Lua (`src/engine/quota.rs`), sem race condition.
-4. **Telemetria** gravada pelo job `RecordTelemetry` em um worker de fila separado.
+1. **L1 cache** in memory, invalidated in real time via Redis Pub/Sub (`flagforge:snapshots:invalidated`), with fallback to Redis and PostgreSQL.
+2. **Deterministic evaluation** by `SHA-256(flag_key:user_id)`: the same user always lands in the same bucket and the same variation.
+3. **Per-minute rate limit and monthly quota** checked and incremented in a single Lua script (`src/engine/quota.rs`), with no race conditions.
+4. **Telemetry** recorded by the `RecordTelemetry` job in a separate queue worker.
 
-## Desenvolvimento
+## Development
 
-Pré-requisitos e infraestrutura local (PostgreSQL + Redis) estão no [README principal](../README.md#como-rodar-localmente).
+Prerequisites and local infrastructure (PostgreSQL + Redis) are in the [main README](../README.md#running-locally).
 
 ```bash
-cp .env.example .env   # ajuste DATABASE_URL, REDIS_URL e CORS_ALLOWED_ORIGINS
+cp .env.example .env   # set DATABASE_URL, REDIS_URL and CORS_ALLOWED_ORIGINS
 npm ci
-# o schema é criado pelo Control Plane (make migrate na raiz)
-npm run dev            # API em http://127.0.0.1:8001 + worker de telemetria
+# the schema is created by the Control Plane (make migrate at the repo root)
+npm run dev            # API on http://127.0.0.1:8001 + telemetry worker
 ```
 
-## Verificações
+## Checks
 
 ```bash
 cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-## Configuração
+## Configuration
 
-As variáveis estão documentadas em `.env.example`. As principais:
+Variables are documented in `.env.example`. The main ones:
 
-| Variável | Uso |
+| Variable | Purpose |
 | --- | --- |
-| `DATABASE_URL` | PostgreSQL (fallback de snapshot e telemetria) |
-| `DB_STATEMENT_TIMEOUT_MS` | Timeout de query |
-| `REDIS_URL` | Snapshots, Pub/Sub, rate limit e quota |
-| `CORS_ALLOWED_ORIGINS` | Allowlist explícita de origens |
-| `TRUSTED_PROXIES` | CIDRs de proxies confiáveis |
+| `DATABASE_URL` | PostgreSQL (snapshot fallback and telemetry) |
+| `DB_STATEMENT_TIMEOUT_MS` | Query timeout |
+| `REDIS_URL` | Snapshots, Pub/Sub, rate limit and quota |
+| `CORS_ALLOWED_ORIGINS` | Explicit origin allowlist |
+| `TRUSTED_PROXIES` | Trusted proxy CIDRs |
 
 ## Deploy
 
-`Dockerfile` e `fly.toml` prontos para Fly.io. Passo a passo em [docs/DEPLOY_FLY.md](../docs/DEPLOY_FLY.md).
+`Dockerfile` and `fly.toml` are ready for Fly.io. Step-by-step guide in [docs/DEPLOY_FLY.md](../docs/DEPLOY_FLY.md).
 
-## Segurança
+## Security
 
-Não abra issue pública para vulnerabilidades. Siga a [política de segurança](../SECURITY.md).
+Do not open a public issue for vulnerabilities. Follow the [security policy](../SECURITY.md).
 
-## Licença
+## License
 
-MIT. Veja [LICENSE](../LICENSE). O esqueleto da aplicação vem do Laravel for Rust, também MIT ([LICENSE.md](LICENSE.md)).
+MIT. See [LICENSE](../LICENSE). The application skeleton comes from Laravel for Rust, also MIT ([LICENSE.md](LICENSE.md)).

@@ -1,5 +1,7 @@
 # Contributing to FlagForge
 
+**English** · [Português](CONTRIBUTING.pt-BR.md)
+
 Thank you for your interest in contributing to FlagForge. This document explains how the monorepo is organized, how to run checks locally, and how to submit pull requests.
 
 By participating in this project, you agree to follow our [Code of Conduct](CODE_OF_CONDUCT.md).
@@ -81,7 +83,8 @@ You can also run the combined project suite from the repository root with `make 
 
 ## Guidelines for Specific Areas
 
-- **Bilingual UI (PT-BR and EN):** Any new user-facing copy in `control-plane/resources/js/` must be added to both `pt-BR` and `en` in `control-plane/resources/js/i18n/translations.ts`.
+- **Bilingual UI (PT-BR and EN):** Any new user-facing copy in `control-plane/resources/js/` must be added to both `pt-BR` and `en` in `control-plane/resources/js/i18n/translations.ts`. New server-side messages need a translation in `control-plane/resources/js/i18n/serverText.ts`.
+- **Bilingual docs:** when you change a document, update its other-language version too (`*.md` and `*.pt-BR.md`).
 - **Security Boundaries:**
   - Never commit `.env` files, credentials, or secrets.
   - Keep multi-tenant isolation strict (`404` on foreign resources).

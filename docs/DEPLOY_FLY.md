@@ -1,57 +1,59 @@
-# Deploy em Producao: Fly.io + Neon + Upstash
+# Production Deploy: Fly.io + Neon + Upstash
 
-Este guia sobe os dois planos do **FlagForge** na regiao `gru` (Sao Paulo) do **Fly.io**, usando **Neon** (PostgreSQL free tier) e **Upstash** (Redis free tier).
+**English** · [Português](DEPLOY_FLY.pt-BR.md)
 
-## Arquitetura de Producao
+This guide deploys both **FlagForge** planes to the **Fly.io** `gru` region (São Paulo), using **Neon** (PostgreSQL, free plan) and **Upstash** (Redis, free plan).
 
-- **Control Plane (`flagforge-control-plane`):** Fly Machine `shared-cpu-1x` (256 MB) rodando Laravel for Go + Inertia React + worker embutido (`queue:work` para webhooks e durable workflows).
-- **Evaluation Engine (`flagforge-eval-engine`):** Fly Machine `shared-cpu-1x` (256 MB) rodando Laravel for Rust (Tokio + Axum) + cache L1 com Pub/Sub + worker `RecordTelemetry`.
-- **Control Plane -> Engine via HTTPS:** O Live Playground chama `https://flagforge-eval-engine.fly.dev`. Passar pelo Fly Proxy acorda a maquina do motor quando o auto-stop a desligou; o endereco privado `.internal` nao acorda maquinas paradas, e o Flycast e so HTTP (conflita com `force_https`).
-- **PostgreSQL (Neon):** Banco compartilhado via TLS (`sslmode=require`), com migrations executadas automaticamente no `release_command` do `control-plane/fly.toml`.
-- **Redis (Upstash):** Snapshots JSON, invalidacao Pub/Sub (`flagforge:snapshots:invalidated`) e script Lua atomico de RPM/quota via `rediss://`.
+## Production Architecture
+
+- **Control Plane (`flagforge-control-plane`):** a `shared-cpu-1x` (256 MB) Fly Machine running Laravel for Go + Inertia React + an embedded worker (`queue:work` for webhooks and durable workflows).
+- **Evaluation Engine (`flagforge-eval-engine`):** a `shared-cpu-1x` (256 MB) Fly Machine running Laravel for Rust (Tokio + Axum) + the Pub/Sub-backed L1 cache + the `RecordTelemetry` worker.
+- **Control Plane -> Engine over HTTPS:** the Live Playground calls `https://flagforge-eval-engine.fly.dev`. Going through the Fly Proxy wakes the engine machine when auto-stop has shut it down. The private `.internal` address does not wake stopped machines, and Flycast is HTTP-only (it conflicts with `force_https`).
+- **PostgreSQL (Neon):** a shared database over TLS (`sslmode=require`), with migrations run automatically by the `release_command` in `control-plane/fly.toml`.
+- **Redis (Upstash):** JSON snapshots, Pub/Sub invalidation (`flagforge:snapshots:invalidated`) and the atomic RPM/quota Lua script over `rediss://`.
 
 ---
 
-## Pre-requisitos
+## Prerequisites
 
-1. Instalar o CLI do Fly.io e autenticar:
+1. Install the Fly.io CLI and log in:
    ```bash
    curl -L https://fly.io/install.sh | sh
    fly auth login
    ```
-2. Criar um projeto gratuito no **Neon** (https://neon.tech) na regiao mais proxima (`sa-east-1` ou `us-east-1`) e copiar a `DATABASE_URL` (com `?sslmode=require`).
-3. Criar um banco Redis gratuito no **Upstash** (https://upstash.com) na regiao **Sao Paulo (`sa-east-1`)** e copiar a URL TLS no formato:
+2. Create a free **Neon** project (https://neon.tech) in the closest region (`sa-east-1` or `us-east-1`) and copy the **direct** connection string (no `-pooler` in the host), with `?sslmode=require`. Neon's pooler rejects the `statement_timeout` parameter the Evaluation Engine sends on connect.
+3. Create a free **Upstash** Redis database (https://upstash.com) in the **São Paulo (`sa-east-1`)** region and copy the TLS URL, in this format:
    ```text
    rediss://default:<UPSTASH_PASSWORD>@<HOST>.upstash.io:6379
    ```
-4. Gerar uma `APP_KEY` de 32 bytes em base64 (use chaves diferentes ou a mesma conforme sua politica):
+4. Generate a 32-byte base64 `APP_KEY` for each service:
    ```bash
    echo "base64:$(openssl rand -base64 32)"
    ```
 
 ---
 
-## 1. Subir o Evaluation Engine (Rust)
+## 1. Deploy the Evaluation Engine (Rust)
 
 ```bash
 cd eval-engine
 
-# Cria o app no Fly.io (se o nome ja estiver em uso, altere `app` em eval-engine/fly.toml)
+# Create the Fly.io app (if the name is taken, change `app` in eval-engine/fly.toml)
 fly apps create flagforge-eval-engine
 
-# Configura secrets (substitua pelos valores reais)
+# Set secrets (replace with real values)
 fly secrets set \
-  APP_KEY="base64:<SUA_APP_KEY_RUST>" \
+  APP_KEY="base64:<YOUR_RUST_APP_KEY>" \
   APP_URL="https://flagforge-eval-engine.fly.dev" \
   CORS_ALLOWED_ORIGINS="https://flagforge-control-plane.fly.dev" \
   DATABASE_URL="postgres://<USER>:<PASS>@<NEON_HOST>/<DB>?sslmode=require" \
   REDIS_URL="rediss://default:<UPSTASH_PASS>@<UPSTASH_HOST>.upstash.io:6379"
 
-# Faz o build remoto (Docker multi-stage) e publica em gru
+# Build (multi-stage Docker) and release to gru
 fly deploy
 ```
 
-Valide o health check:
+Check the health endpoint:
 
 ```bash
 curl https://flagforge-eval-engine.fly.dev/api/v1/health
@@ -59,40 +61,42 @@ curl https://flagforge-eval-engine.fly.dev/api/v1/health
 
 ---
 
-## 2. Subir o Control Plane (Go + React)
+## 2. Deploy the Control Plane (Go + React)
 
-Se voce alterou o nome do app do `eval-engine`, atualize `EVAL_ENGINE_URL` em `control-plane/fly.toml` para `https://<SEU_APP_RUST>.fly.dev`.
+If you renamed the `eval-engine` app, update `EVAL_ENGINE_URL` in `control-plane/fly.toml` to `https://<YOUR_RUST_APP>.fly.dev`.
 
 ```bash
 cd ../control-plane
 
-# Cria o app no Fly.io
+# Create the Fly.io app
 fly apps create flagforge-control-plane
 
-# Configura secrets
+# Set secrets
 fly secrets set \
-  APP_KEY="base64:<SUA_APP_KEY_GO>" \
+  APP_KEY="base64:<YOUR_GO_APP_KEY>" \
   APP_URL="https://flagforge-control-plane.fly.dev" \
   DATABASE_URL="postgres://<USER>:<PASS>@<NEON_HOST>/<DB>?sslmode=require" \
   REDIS_URL="rediss://default:<UPSTASH_PASS>@<UPSTASH_HOST>.upstash.io:6379"
 
-# Faz build (Vite + Go), executa `migrate --force` no release_command e sobe em gru
+# Build (Vite + Go), run `migrate --force` in the release_command and release to gru
 fly deploy
 ```
 
+`control-plane/fly.toml` already sets `TRUSTED_PROXIES = '172.16.0.0/12'`, the range the Fly Proxy connects from. Without it, the app generates `http://` redirects, which the browser blocks during Inertia navigations.
+
 ---
 
-## 3. Verificacao Pos-Deploy
+## 3. Post-Deploy Check
 
-1. Abra `https://flagforge-control-plane.fly.dev` e crie uma conta em `/register` (o cadastro ja provisiona automaticamente um projeto inicial, 3 ambientes e 3 flags de demonstracao).
-2. Abra a aba **Motor Rust ao Vivo** e clique em **Avaliar 1x** e **Rajada x25** para confirmar a comunicacao Control Plane -> Engine, o header `X-Cache-Layer: l1` e o bloqueio `429 Too Many Requests`.
-3. Atualize o campo **Website** (`homepageUrl`) no repositorio do GitHub:
+1. Open `https://flagforge-control-plane.fly.dev` and create an account at `/register`. Sign-up provisions a starter project, 3 environments and 3 demo flags, in the chosen language.
+2. Open the **Live Rust Engine** tab and click **Evaluate once** and **Burst x25** to confirm Control Plane -> Engine communication, the `X-Cache-Layer: l1` header and the `429 Too Many Requests` block.
+3. Update the repository's **Website** field (`homepageUrl`) on GitHub:
    ```bash
    gh repo edit joaopedroplinta/flagforge --homepage "https://flagforge-control-plane.fly.dev"
    ```
 
-## Notas de Operacao e Custo
+## Operations and Cost
 
-- Os dois `fly.toml` usam `auto_stop_machines = 'stop'` e `min_machines_running = 0` para manter o custo minimo em demonstracoes de portfolio (acorda automaticamente em ~1-2s no primeiro acesso). Para eliminar qualquer cold start em producao continua, mude `min_machines_running = 1`.
-- Como o Upstash Redis utiliza apenas o banco `0`, ambos `fly.toml` ja definem `REDIS_DB = '0'` e `REDIS_CACHE_DB = '0'`.
-- Para escalar workers de fila separadamente no futuro, defina `ENABLE_EMBEDDED_WORKER = 'false'` e adicione um grupo `[processes]` dedicado para `queue:work`.
+- Both `fly.toml` files use `auto_stop_machines = 'stop'` and `min_machines_running = 0` to keep portfolio demos at minimal cost (the machine wakes in ~1-2s on first access). To remove cold starts in continuous production, use `min_machines_running = 1`.
+- Upstash Redis only uses database `0`, so both `fly.toml` files already set `REDIS_DB = '0'` and `REDIS_CACHE_DB = '0'`.
+- To scale queue workers separately, set `ENABLE_EMBEDDED_WORKER = 'false'` and add a dedicated `[processes]` group for `queue:work`.

@@ -1,5 +1,7 @@
 # Security Policy
 
+**English** · [Português](SECURITY.pt-BR.md)
+
 ## Supported Versions
 
 Security fixes are applied to the `main` branch.
