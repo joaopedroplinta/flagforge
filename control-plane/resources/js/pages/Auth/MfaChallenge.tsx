@@ -6,7 +6,7 @@ import { LanguageToggle } from '@/components/LanguageToggle';
 import { useLocale } from '@/i18n/LocaleContext';
 
 export default function MfaChallenge() {
-    const { locale, t } = useLocale();
+    const { locale, t, ts } = useLocale();
     const pt = locale === 'pt-BR';
 
     return (
@@ -60,7 +60,7 @@ export default function MfaChallenge() {
                                         />
                                         {errors.code && (
                                             <p className="text-xs font-medium text-[var(--ad-danger)]">
-                                                {errors.code}
+                                                {ts(errors.code)}
                                             </p>
                                         )}
                                     </div>

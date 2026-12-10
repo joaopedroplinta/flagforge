@@ -91,6 +91,7 @@ export function FlagCard({ flag, activeRollout, otherEnvironments = [] }: Props)
     };
 
     const handleDelete = () => {
+        if (!window.confirm(t.common.confirmDeleteFlag(flag.key))) return;
         router.delete(`/flags/${flag.id}`, { preserveScroll: true });
     };
 

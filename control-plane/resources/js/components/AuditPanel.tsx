@@ -10,11 +10,12 @@ interface Props {
 }
 
 export function AuditPanel({ auditLogs }: Props) {
-    const { t, formatDateTime } = useLocale();
+    const { t, formatDateTime, ts } = useLocale();
     const [rollingBackId, setRollingBackId] = useState<number | null>(null);
     const [expandedId, setExpandedId] = useState<number | null>(null);
 
     const handleRollback = (auditId: number) => {
+        if (!window.confirm(t.common.confirmRollback(auditId))) return;
         setRollingBackId(auditId);
         router.post(
             `/audit-logs/${auditId}/rollback`,
@@ -73,7 +74,7 @@ export function AuditPanel({ auditLogs }: Props) {
                                                 {log.action}
                                             </span>
                                             <span className="text-xs font-semibold text-[var(--ad-ink)]">
-                                                {log.summary}
+                                                {ts(log.summary)}
                                             </span>
                                         </div>
                                         <p className="font-mono text-xs text-[var(--ad-ink-muted)] tabular-nums">

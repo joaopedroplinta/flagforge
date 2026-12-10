@@ -31,7 +31,7 @@ function readCsrfCookie(): string {
 }
 
 export function PlaygroundPanel({ flags, initialApiKey, evalEngineUrl }: Props) {
-    const { t } = useLocale();
+    const { t, ts } = useLocale();
     const [apiKey, setApiKey] = useState(initialApiKey);
     const [flagKey, setFlagKey] = useState(flags[0]?.key ?? 'ai-checkout');
     const [userId, setUserId] = useState('user-42');
@@ -344,7 +344,7 @@ const decision = await client.evaluate('${flagKey}', {
 
                     {errorMessage && (
                         <div className="rounded-[8px] border-l-4 border-[var(--ad-danger)] bg-[var(--ad-danger-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--ad-danger)]">
-                            {errorMessage}
+                            {ts(errorMessage)}
                         </div>
                     )}
 
@@ -363,11 +363,11 @@ const decision = await client.evaluate('${flagKey}', {
                         <button
                             type="button"
                             disabled={running}
-                            onClick={() => void handleEvaluate(15)}
+                            onClick={() => void handleEvaluate(25)}
                             className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-[8px] border border-[var(--ad-border-strong)] bg-[#121110] px-3.5 text-xs font-semibold text-white hover:bg-[#24201D] disabled:opacity-50 cursor-pointer"
                         >
                             <Repeat size={14} aria-hidden="true" />
-                            {t.dashboard.playground.burst15}
+                            {t.dashboard.playground.burst}
                         </button>
                     </div>
                 </section>

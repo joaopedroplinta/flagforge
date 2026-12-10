@@ -50,13 +50,14 @@ type SignUp struct {
 	Email                string `json:"email" transform:"lowercase"`
 	Password             string `json:"password"`
 	PasswordConfirmation string `json:"password_confirmation"`
+	Locale               string `json:"locale"`
 }
 
 func (f *SignUp) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Max(120)),
 		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(255), model.Unique[models.User]()),
-		rule.Field(&f.Password, rule.Required, rule.Min(12), hash.Password, rule.Confirmed),
+		rule.Field(&f.Password, rule.Required, rule.Password.Min(8).MixedCase().Numbers().Symbols(), hash.Password, rule.Confirmed),
 	)
 }
 
@@ -141,7 +142,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	created, err := actions.SeedStarterWorkspace(r, &user, fmt.Sprintf("acme-saas-%d", user.ID))
+	created, err := actions.SeedStarterWorkspace(r, &user, fmt.Sprintf("acme-saas-%d", user.ID), form.Locale)
 	if err != nil {
 		return web.Fail(err)
 	}

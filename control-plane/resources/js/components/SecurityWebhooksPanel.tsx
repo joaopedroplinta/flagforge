@@ -49,7 +49,7 @@ export function SecurityWebhooksPanel({
     onDismissWebhookSecret,
     onDismissRecoveryCodes,
 }: Props) {
-    const { locale, formatDateTime } = useLocale();
+    const { locale, formatDateTime, ts } = useLocale();
     const pt = locale === 'pt-BR';
 
     const [whName, setWhName] = useState('');
@@ -92,7 +92,7 @@ export function SecurityWebhooksPanel({
                     setWhUrl('');
                 },
                 onError: (errs) => {
-                    setWhError(errs.url || errs.name || 'Validation failed');
+                    setWhError(errs.url || errs.name || (pt ? 'Falha na validação.' : 'Validation failed.'));
                 },
                 onFinish: () => setSubmittingWh(false),
             },
@@ -121,7 +121,7 @@ export function SecurityWebhooksPanel({
             {
                 preserveScroll: true,
                 onSuccess: () => setMfaCode(''),
-                onError: (errs) => setMfaError(errs.code || 'Invalid code'),
+                onError: (errs) => setMfaError(errs.code || (pt ? 'Código inválido.' : 'Invalid code.')),
                 onFinish: () => setMfaBusy(false),
             },
         );
@@ -134,7 +134,7 @@ export function SecurityWebhooksPanel({
             data: { password: disablePass },
             preserveScroll: true,
             onSuccess: () => setDisablePass(''),
-            onError: (errs) => setMfaError(errs.password || 'Invalid password'),
+            onError: (errs) => setMfaError(errs.password || (pt ? 'Senha inválida.' : 'Invalid password.')),
             onFinish: () => setMfaBusy(false),
         });
     };
@@ -272,7 +272,7 @@ export function SecurityWebhooksPanel({
                     </div>
 
                     {whError && (
-                        <p className="text-xs font-medium text-[var(--ad-danger)]">{whError}</p>
+                        <p className="text-xs font-medium text-[var(--ad-danger)]">{ts(whError)}</p>
                     )}
 
                     <div className="flex justify-end">
@@ -525,7 +525,7 @@ export function SecurityWebhooksPanel({
                 )}
 
                 {mfaError && (
-                    <p className="text-xs font-medium text-[var(--ad-danger)]">{mfaError}</p>
+                    <p className="text-xs font-medium text-[var(--ad-danger)]">{ts(mfaError)}</p>
                 )}
             </section>
         </div>

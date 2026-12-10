@@ -1,4 +1,4 @@
-import { Form, Head, Link, router, usePage } from '@inertiajs/react';
+import { Form, Head, Link, router, usePage, usePoll } from '@inertiajs/react';
 import {
     Check,
     ClockCounterClockwise,
@@ -52,7 +52,7 @@ export default function Dashboard({
     evalEngineUrl,
     auth,
 }: DashboardProps) {
-    const { locale, t, formatNumber } = useLocale();
+    const { locale, t, formatNumber, ts } = useLocale();
     const page = usePage();
     const flash = (page.flash ?? {}) as {
         toast?: unknown;
@@ -140,6 +140,40 @@ export default function Dashboard({
 
     const enabledCount = flags.filter((f) => f.enabled).length;
     const toastMessage = typeof flash.toast === 'string' ? flash.toast : null;
+    // Keep live data (evaluations, 429s, canary progress, audit trail) fresh
+    // without a full reload. Paused while a create form is open so the poll's
+    // response does not clear the form's validation errors.
+    const poll = usePoll(
+        10_000,
+        {
+            only: [
+                'flags',
+                'rollouts',
+                'auditLogs',
+                'metricsSummary',
+                'flagMetrics',
+                'tenantUsage',
+                'hourlyMetrics',
+            ],
+        },
+        { autoStart: false },
+    );
+    const formOpen = showNewFlag || showNewProject;
+    useEffect(() => {
+        if (formOpen) {
+            poll.stop();
+        } else {
+            poll.start();
+        }
+        return () => poll.stop();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [formOpen]);
+
+    // Actions outside the new-flag/new-project forms (promote, canary, edit,
+    // quotas, rollback) have no inline error slot, so surface their errors here.
+    const pageErrors = (page.props.errors ?? {}) as Record<string, string>;
+    const actionErrors =
+        showNewFlag || showNewProject ? [] : [...new Set(Object.values(pageErrors))];
 
     const navItems = [
         { id: 'flags' as const, label: t.dashboard.tabs.flags, icon: ToggleRight, count: flags.length },
@@ -434,12 +468,23 @@ export default function Dashboard({
 
                     {/* Main Content */}
                     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8 space-y-6">
+                        {actionErrors.length > 0 && (
+                            <div
+                                role="alert"
+                                className="rounded-[10px] border border-[var(--ad-danger)]/25 border-l-4 border-l-[var(--ad-danger)] bg-[var(--ad-surface)] px-4 py-3 text-xs font-semibold text-[var(--ad-danger)]"
+                            >
+                                {actionErrors.map((message) => (
+                                    <p key={message}>{ts(message)}</p>
+                                ))}
+                            </div>
+                        )}
+
                         {toastMessage && (
                             <div
                                 role="status"
                                 className="rounded-[10px] border border-[var(--ad-ok)]/25 border-l-4 border-l-[var(--ad-ok)] bg-[var(--ad-surface)] px-4 py-3 text-xs font-semibold text-[var(--ad-ink)]"
                             >
-                                {toastMessage}
+                                {ts(toastMessage)}
                             </div>
                         )}
 
@@ -629,7 +674,7 @@ export default function Dashboard({
                                                                     />
                                                                     {errors.key && (
                                                                         <p className="text-xs font-medium text-[var(--ad-danger)]">
-                                                                            {errors.key}
+                                                                            {ts(errors.key)}
                                                                         </p>
                                                                     )}
                                                                 </div>
@@ -652,7 +697,7 @@ export default function Dashboard({
                                                                     />
                                                                     {errors.name && (
                                                                         <p className="text-xs font-medium text-[var(--ad-danger)]">
-                                                                            {errors.name}
+                                                                            {ts(errors.name)}
                                                                         </p>
                                                                     )}
                                                                 </div>
@@ -915,7 +960,7 @@ export default function Dashboard({
                                             />
                                             {errors.name && (
                                                 <p className="text-xs font-medium text-[var(--ad-danger)]">
-                                                    {errors.name}
+                                                    {ts(errors.name)}
                                                 </p>
                                             )}
                                         </div>
@@ -937,7 +982,7 @@ export default function Dashboard({
                                             />
                                             {errors.slug && (
                                                 <p className="text-xs font-medium text-[var(--ad-danger)]">
-                                                    {errors.slug}
+                                                    {ts(errors.slug)}
                                                 </p>
                                             )}
                                         </div>

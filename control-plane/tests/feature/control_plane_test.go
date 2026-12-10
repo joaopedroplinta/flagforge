@@ -31,8 +31,8 @@ func TestUserRegistrationSeedsStarterWorkspaceAndPublishesSnapshots(t *testing.T
 	client.Post("/register", url.Values{
 		"name":                  {"Ada Lovelace"},
 		"email":                 {"ada@flagforge.dev"},
-		"password":              {"super-secret-pass"},
-		"password_confirmation": {"super-secret-pass"},
+		"password":              {"Super-Secret-9"},
+		"password_confirmation": {"Super-Secret-9"},
 	}).AssertRedirect("/dashboard")
 
 	client.AssertDatabaseHas("users", db.Values{"email": "ada@flagforge.dev"})
@@ -149,7 +149,7 @@ func TestCrossTenantAccessReturnsNotFound(t *testing.T) {
 	owner := client.Create(factories.User)
 	intruder := client.Create(factories.User)
 
-	created, err := actions.SeedStarterWorkspace(client.Context(), &owner, "owner-saas")
+	created, err := actions.SeedStarterWorkspace(client.Context(), &owner, "owner-saas", "en")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +200,7 @@ func TestStartingRolloutDispatchesDurableWorkflow(t *testing.T) {
 	user := client.Create(factories.User)
 	started := workflowtest.New(client)
 
-	created, err := actions.SeedStarterWorkspace(client.Context(), &user, "rollout-saas")
+	created, err := actions.SeedStarterWorkspace(client.Context(), &user, "rollout-saas", "en")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,7 +225,7 @@ func TestPlaygroundRejectsForeignTenantAPIKey(t *testing.T) {
 	owner := client.Create(factories.User)
 	intruder := client.Create(factories.User)
 
-	created, err := actions.SeedStarterWorkspace(client.Context(), &owner, "owner-pg-saas")
+	created, err := actions.SeedStarterWorkspace(client.Context(), &owner, "owner-pg-saas", "en")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,6 +252,20 @@ func TestVersionEndpointIsNotExposedAndSecurityHeadersAreSet(t *testing.T) {
 	res.AssertHeader("Referrer-Policy", "strict-origin-when-cross-origin")
 }
 
+func TestRegistrationSeedsStarterFlagsInChosenLocale(t *testing.T) {
+	client := tests.New(t)
+
+	client.Post("/register", url.Values{
+		"name":                  {"Grace Hopper"},
+		"email":                 {"grace@flagforge.dev"},
+		"password":              {"Super-Secret-9"},
+		"password_confirmation": {"Super-Secret-9"},
+		"locale":                {"pt-BR"},
+	}).AssertRedirect("/dashboard")
+
+	client.AssertDatabaseHas("feature_flags", db.Values{"key": "ai-checkout", "name": "Checkout com IA"})
+}
+
 func TestRegistrationRejectsCommonWeakAndEmailDerivedPasswords(t *testing.T) {
 	client := tests.New(t)
 
@@ -268,6 +282,13 @@ func TestRegistrationRejectsCommonWeakAndEmailDerivedPasswords(t *testing.T) {
 		"password":              "operator-2026-pass",
 		"password_confirmation": "operator-2026-pass",
 	}).AssertStatus(422)
+
+	client.PostJSON("/register", map[string]any{
+		"name":                  "No Symbol",
+		"email":                 "nosymbol@flagforge.dev",
+		"password":              "Abcdefg12",
+		"password_confirmation": "Abcdefg12",
+	}).AssertStatus(422)
 }
 
 func TestFlagPromotionCopiesConfigAndRejectsForeignEnv(t *testing.T) {
@@ -276,11 +297,11 @@ func TestFlagPromotionCopiesConfigAndRejectsForeignEnv(t *testing.T) {
 	intruder := client.Create(factories.User)
 	pub := services.From(client.Context()).Snapshots.(*services.MemorySnapshotPublisher)
 
-	created, err := actions.SeedStarterWorkspace(client.Context(), &owner, "promo-saas")
+	created, err := actions.SeedStarterWorkspace(client.Context(), &owner, "promo-saas", "en")
 	if err != nil {
 		t.Fatal(err)
 	}
-	otherCreated, err := actions.SeedStarterWorkspace(client.Context(), &intruder, "other-promo-saas")
+	otherCreated, err := actions.SeedStarterWorkspace(client.Context(), &intruder, "other-promo-saas", "en")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -326,7 +347,7 @@ func TestWebhooksRejectSSRFAndSignPayloads(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 
-	created, err := actions.SeedStarterWorkspace(client.Context(), &user, "wh-saas")
+	created, err := actions.SeedStarterWorkspace(client.Context(), &user, "wh-saas", "en")
 	if err != nil {
 		t.Fatal(err)
 	}

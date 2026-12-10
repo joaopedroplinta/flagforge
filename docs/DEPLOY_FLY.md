@@ -85,7 +85,7 @@ fly deploy
 ## 3. Verificacao Pos-Deploy
 
 1. Abra `https://flagforge-control-plane.fly.dev` e crie uma conta em `/register` (o cadastro ja provisiona automaticamente um projeto inicial, 3 ambientes e 3 flags de demonstracao).
-2. Abra a aba **Motor Rust ao Vivo** e clique em **Avaliar 1x** e **Rajada x15** para confirmar a comunicacao Control Plane -> Engine, o header `X-Cache-Layer: l1` e o bloqueio `429 Too Many Requests`.
+2. Abra a aba **Motor Rust ao Vivo** e clique em **Avaliar 1x** e **Rajada x25** para confirmar a comunicacao Control Plane -> Engine, o header `X-Cache-Layer: l1` e o bloqueio `429 Too Many Requests`.
 3. Atualize o campo **Website** (`homepageUrl`) no repositorio do GitHub:
    ```bash
    gh repo edit joaopedroplinta/flagforge --homepage "https://flagforge-control-plane.fly.dev"

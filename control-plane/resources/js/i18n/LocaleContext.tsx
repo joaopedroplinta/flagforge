@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { translateServerText } from '@/i18n/serverText';
 import { translations, type Locale, type Translations } from '@/i18n/translations';
 
 const STORAGE_KEY = 'flagforge_locale';
@@ -10,6 +11,8 @@ interface LocaleContextValue {
     t: Translations;
     formatNumber: (value: number) => string;
     formatDateTime: (iso: string) => string;
+    /** Translates English text sent by the server (errors, toasts, audit). */
+    ts: (text: string | null | undefined) => string;
 }
 
 const LocaleContext = createContext<LocaleContextValue | null>(null);
@@ -61,6 +64,11 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
         [locale],
     );
 
+    const ts = useCallback(
+        (text: string | null | undefined) => translateServerText(text, locale),
+        [locale],
+    );
+
     const value = useMemo<LocaleContextValue>(
         () => ({
             locale,
@@ -68,8 +76,9 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
             t: translations[locale],
             formatNumber,
             formatDateTime,
+            ts,
         }),
-        [locale, setLocale, formatNumber, formatDateTime],
+        [locale, setLocale, formatNumber, formatDateTime, ts],
     );
 
     return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
@@ -84,6 +93,7 @@ export function useLocale(): LocaleContextValue {
             t: translations['pt-BR'],
             formatNumber: (v) => v.toLocaleString('pt-BR'),
             formatDateTime: (iso) => new Date(iso).toLocaleString('pt-BR'),
+            ts: (text) => translateServerText(text, 'pt-BR'),
         };
     }
     return ctx;
