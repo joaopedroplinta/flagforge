@@ -1,44 +1,46 @@
 # FlagForge — Control Plane
 
-Painel de operação do FlagForge, feito em **Laravel for Go** + Inertia v3 + React 19 + TypeScript + Tailwind v4. Ele cuida de tudo que é escrita: contas, projetos, ambientes, flags, API keys, rollouts, webhooks e auditoria. Também publica o snapshot de cada ambiente no Redis para o [Evaluation Engine](../eval-engine/README.md).
+**English** · [Português](README.pt-BR.md)
 
-Visão geral da arquitetura, decisões de segurança e benchmarks: [README principal](../README.md).
+FlagForge's operations dashboard, built with **Laravel for Go** + Inertia v3 + React 19 + TypeScript + Tailwind v4. It owns every write: accounts, projects, environments, flags, API keys, rollouts, webhooks and the audit log. It also publishes each environment's snapshot to Redis for the [Evaluation Engine](../eval-engine/README.md).
 
-## Responsabilidades
+Architecture overview, security decisions and benchmarks: [main README](../README.md).
 
-- Autenticação por sessão, 2FA TOTP com códigos de recuperação e rate limiting de login e cadastro.
-- CRUD de projetos, ambientes (`prod`, `staging`, `dev`) e feature flags, com isolamento por dono (`404` para acesso de outro tenant).
-- Promoção de flags entre ambientes, audit log com diff `before`/`after` e rollback.
-- Rollout progressivo com Durable Workflows (`workflows/progressive_rollout.go`) e auto-abort por taxa de erro.
-- API keys geradas com `crypto/rand` e armazenadas só como hash SHA-256.
-- Webhooks assinados com HMAC-SHA256, entregues pela fila e protegidos contra SSRF.
-- Playground que faz proxy autenticado para o Evaluation Engine.
+## Responsibilities
 
-## Estrutura
+- Session authentication, TOTP 2FA with recovery codes, and login and sign-up rate limiting.
+- CRUD for projects, environments (`prod`, `staging`, `dev`) and feature flags, with per-owner isolation (`404` for another tenant's resources).
+- Flag promotion between environments, an audit log with `before`/`after` diff, and rollback.
+- Progressive rollout with Durable Workflows (`workflows/progressive_rollout.go`) and error-rate auto-abort.
+- API keys generated with `crypto/rand` and stored only as SHA-256 hashes.
+- HMAC-SHA256 signed webhooks, delivered through the queue and protected against SSRF.
+- Playground with an authenticated proxy to the Evaluation Engine.
 
-| Pasta | Conteúdo |
+## Layout
+
+| Folder | Contents |
 | --- | --- |
-| `routes/` | Rotas web |
-| `handlers/` | Controllers HTTP |
-| `actions/` | Regras de negócio (snapshot, webhooks, seed do workspace) |
-| `models/` | Models do ORM |
-| `jobs/`, `workflows/` | Fila e Durable Workflows |
-| `database/` | Migrations e seeders |
-| `resources/js/` | Frontend Inertia + React (páginas, componentes, i18n PT-BR/EN) |
-| `tests/feature/` | Testes HTTP e de workflow |
+| `routes/` | Web routes |
+| `handlers/` | HTTP controllers |
+| `actions/` | Business logic (snapshots, webhooks, workspace seeding) |
+| `models/` | ORM models |
+| `jobs/`, `workflows/` | Queue jobs and Durable Workflows |
+| `database/` | Migrations and seeders |
+| `resources/js/` | Inertia + React frontend (pages, components, PT-BR/EN i18n) |
+| `tests/feature/` | HTTP and workflow tests |
 
-## Desenvolvimento
+## Development
 
-Pré-requisitos e infraestrutura local (PostgreSQL + Redis) estão no [README principal](../README.md#como-rodar-localmente).
+Prerequisites and local infrastructure (PostgreSQL + Redis) are in the [main README](../README.md#running-locally).
 
 ```bash
-cp .env.example .env   # ajuste DATABASE_URL, REDIS_URL e EVAL_ENGINE_URL
+cp .env.example .env   # set DATABASE_URL, REDIS_URL and EVAL_ENGINE_URL
 npm ci
-laravel migrate        # o schema é compartilhado com o Evaluation Engine
-npm run dev            # servidor Go + worker da fila + Vite em http://127.0.0.1:8000
+laravel migrate        # the schema is shared with the Evaluation Engine
+npm run dev            # Go server + queue worker + Vite on http://127.0.0.1:8000
 ```
 
-## Verificações
+## Checks
 
 ```bash
 go vet ./...
@@ -47,26 +49,26 @@ npm run types:check
 npm run build
 ```
 
-## Configuração
+## Configuration
 
-As variáveis estão documentadas em `.env.example`. As principais:
+Variables are documented in `.env.example`. The main ones:
 
-| Variável | Uso |
+| Variable | Purpose |
 | --- | --- |
-| `APP_URL` | URL pública do painel (também define o host aceito) |
+| `APP_URL` | Public dashboard URL (also sets the accepted host) |
 | `DATABASE_URL` | PostgreSQL |
-| `REDIS_URL` | Snapshots, Pub/Sub de invalidação e cache |
-| `EVAL_ENGINE_URL` | URL do Evaluation Engine usada pelo playground |
-| `TRUSTED_PROXIES` | CIDRs de proxies confiáveis (necessário atrás do Fly Proxy) |
+| `REDIS_URL` | Snapshots, invalidation Pub/Sub and cache |
+| `EVAL_ENGINE_URL` | Evaluation Engine URL used by the playground |
+| `TRUSTED_PROXIES` | Trusted proxy CIDRs (required behind the Fly Proxy) |
 
 ## Deploy
 
-`Dockerfile` e `fly.toml` prontos para Fly.io. Passo a passo em [docs/DEPLOY_FLY.md](../docs/DEPLOY_FLY.md).
+`Dockerfile` and `fly.toml` are ready for Fly.io. Step-by-step guide in [docs/DEPLOY_FLY.md](../docs/DEPLOY_FLY.md).
 
-## Segurança
+## Security
 
-Não abra issue pública para vulnerabilidades. Siga a [política de segurança](../SECURITY.md).
+Do not open a public issue for vulnerabilities. Follow the [security policy](../SECURITY.md).
 
-## Licença
+## License
 
-MIT. Veja [LICENSE](../LICENSE). O esqueleto da aplicação vem do Laravel for Go, também MIT ([LICENSE.md](LICENSE.md)).
+MIT. See [LICENSE](../LICENSE). The application skeleton comes from Laravel for Go, also MIT ([LICENSE.md](LICENSE.md)).

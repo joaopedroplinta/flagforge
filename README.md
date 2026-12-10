@@ -1,173 +1,177 @@
 # FlagForge
 
-Plataforma de **Feature Flags, Rollout Progressivo e Controle de Quotas por Plano** construída com arquitetura **Control Plane vs Data Plane**, explorando os lançamentos oficiais **Laravel for Go** e **Laravel for Rust** no mesmo produto.
+**English** · [Português](README.pt-BR.md)
 
-**Demo ao vivo:** [painel](https://flagforge-control-plane.fly.dev) · [motor de avaliação](https://flagforge-eval-engine.fly.dev/api/v1/health) (Fly.io, região `gru`; a primeira requisição pode levar alguns segundos enquanto a máquina acorda).
+A **Feature Flags, Progressive Rollout and Per-Plan Quota** platform built on a **Control Plane vs Data Plane** architecture, using the official **Laravel for Go** and **Laravel for Rust** releases in the same product.
 
-## Problema Real
+**Live demo:** [dashboard](https://flagforge-control-plane.fly.dev) · [evaluation engine](https://flagforge-eval-engine.fly.dev/api/v1/health) (Fly.io, `gru` region; the first request may take a few seconds while the machine wakes up).
 
-Times de produto em SaaS B2B precisam ligar/desligar funcionalidades sem deploy (kill switch), liberar recursos gradualmente por porcentagem ou segmento (canary rollout), rodar testes A/B consistentes por usuário e aplicar limites de uso (rate limit por minuto e quota mensal por plano) — sem acoplar latência de banco de dados na rota crítica das aplicações clientes.
+## The Problem
+
+Product teams in B2B SaaS need to turn features on and off without a deploy (kill switch), release them gradually by percentage or segment (canary rollout), run A/B tests that stay consistent per user and enforce usage limits (per-minute rate limit and monthly quota per plan), all without putting database latency on the critical path of client applications.
 
 ## Interface
 
-### Landing Page e Simulador Interativo do Motor
+### Landing Page and Interactive Engine Simulator
 
-![FlagForge Landing Page e Simulador](docs/screenshots/01-landing.png)
+![FlagForge landing page and simulator](docs/screenshots/01-landing.png)
 
-### Painel de Feature Flags, Rollout e Promoção entre Ambientes
+### Feature Flags, Rollout and Environment Promotion Dashboard
 
-![FlagForge Dashboard de Feature Flags](docs/screenshots/02-dashboard-flags.png)
+![FlagForge feature flags dashboard](docs/screenshots/02-dashboard-flags.png)
 
-### Live Rust Engine (Cache L1, Latência e Rajada Atômica no Redis Lua)
+### Live Rust Engine (L1 Cache, Latency and Atomic Redis Lua Burst)
 
-![FlagForge Live Rust Engine Playground](docs/screenshots/03-live-playground.png)
+![FlagForge Live Rust Engine playground](docs/screenshots/03-live-playground.png)
 
-## Arquitetura (Control Plane vs Data Plane)
+## Architecture (Control Plane vs Data Plane)
 
 ```mermaid
 flowchart LR
-    Operator["Operador / Browser"] -->|"Inertia + React"| Go["Control Plane (Laravel Go :8000)"]
-    Go -->|"Escrita transacional + Audit Log + Workflows"| PG[("PostgreSQL 17")]
-    Go -->|"Snapshot JSON + Pub/Sub invalidation"| Redis[("Redis 7")]
-    Go -->|"Webhooks HMAC-SHA256 (SSRF-safe)"| Webhook["Endpoints Externos (HTTPS)"]
-    Client["App Cliente / @flagforge/sdk / k6"] -->|"POST /api/v1/evaluate + X-API-Key + traceparent"| Rust["Evaluation Engine (Laravel Rust :8001)"]
-    Rust -->|"0. L1 Cache em memória (invalidado via Pub/Sub)"| Rust
-    Rust -->|"1. Snapshot < 1ms + 2. Lua RPM/Quota Atômico"| Redis
-    Rust -->|"Fallback em cache miss"| PG
-    Rust -->|"Job assíncrono RecordTelemetry"| Queue[("Queue Worker (Rust)")]
+    Operator["Operator / Browser"] -->|"Inertia + React"| Go["Control Plane (Laravel Go :8000)"]
+    Go -->|"Transactional writes + Audit Log + Workflows"| PG[("PostgreSQL 17")]
+    Go -->|"JSON snapshot + Pub/Sub invalidation"| Redis[("Redis 7")]
+    Go -->|"HMAC-SHA256 webhooks (SSRF-safe)"| Webhook["External endpoints (HTTPS)"]
+    Client["Client app / @flagforge/sdk / k6"] -->|"POST /api/v1/evaluate + X-API-Key + traceparent"| Rust["Evaluation Engine (Laravel Rust :8001)"]
+    Rust -->|"0. In-memory L1 cache (invalidated via Pub/Sub)"| Rust
+    Rust -->|"1. Snapshot < 1ms + 2. Atomic Lua RPM/Quota"| Redis
+    Rust -->|"Fallback on cache miss"| PG
+    Rust -->|"Async RecordTelemetry job"| Queue[("Queue Worker (Rust)")]
     Queue -->|"Upsert evaluation_metrics"| PG
-    Go -->|"Durable Workflow checa taxa de erro"| PG
+    Go -->|"Durable Workflow checks error rate"| PG
 ```
 
-### Por que dividir entre Laravel Go e Laravel Rust
+### Why split between Laravel Go and Laravel Rust
 
-- **Control Plane (`control-plane/` — Laravel for Go + Inertia v3 + React + Tailwind v4):**
-  - Autenticação por sessão com rate limiting multi-chave (por conta+IP, por IP e global), **2FA TOTP (RFC 6238)** com 8 códigos de recuperação de uso único e fluxo `/mfa-challenge`, rotação de sessão e `EncryptHistory` no Inertia.
-  - Gestão multi-projeto e multi-ambiente (`prod`, `staging`, `dev`) com isolamento por dono (retorna `404` em tentativas cross-tenant) e **promoção de flags entre ambientes** (`dev -> staging -> prod`) com pré-visualização da configuração, log `flag.promoted` e sincronização instantânea no Redis.
-  - Geração de API Keys via CSPRNG (`crypto/rand`, 256 bits), armazenando somente o hash SHA-256 no PostgreSQL e exibindo a chave bruta uma única vez via Inertia flash.
-  - **Webhooks assinados (`HMAC-SHA256`):** entrega assíncrona via fila (`DeliverWebhookJob`) com header `X-FlagForge-Signature: t=<ts>,v1=<hex>`, segredo criptografado em repouso (`crypt.EncryptString`) e proteção contra SSRF (apenas HTTPS, recusa de hosts internos e de IPs em notação numérica não canônica como `2130706433` ou `0x7f.1`, bloqueio de IPs privados/loopback/link-local/CGNAT no dialer e zero redirects).
-  - **Audit Log com diff `before`/`after` e rollback em 1 clique, com confirmação** (restaura o estado anterior da flag e republica o snapshot no Redis).
-  - **Durable Workflows (`workflows/progressive_rollout.go`):** avança automaticamente o rollout percentual em etapas (ex: `10% -> 25% -> 50% -> 100%`), dorme entre passos sem bloquear goroutines (`run.Sleep`) e **aborta automaticamente de volta para 0%** se a taxa de erro reportada em `evaluation_metrics` ultrapassar o limite configurado.
-  - **Interface bilíngue (PT-BR / EN) + Tour Guiado:** sistema completo em português (padrão) e inglês com alternador de idioma instantâneo em todas as telas (mensagens de validação, toasts e eventos de auditoria vindos do servidor também são traduzidos, e o workspace inicial é criado no idioma escolhido no cadastro), KPIs atualizados automaticamente a cada 10s, guia interativo com spotlight (`driver.js`), gráfico de anel SVG + **gráfico de barras empilhadas 24h (hora a hora)** em Quotas e visualizador de rajadas/latência + snippets `cURL | TypeScript SDK` no playground.
-  - **Live Playground + Trace Context W3C:** proxy autenticado que valida a posse da API key pelo operador atual, propaga/gera header `traceparent` (OpenTelemetry) e dispara avaliações unitárias e rajadas (burst) direto no motor Rust exibindo `X-Cache-Layer` (`l1`, `redis`, `postgres`), latência, bucket determinístico e `429 Too Many Requests` ao vivo.
+- **Control Plane (`control-plane/`, Laravel for Go + Inertia v3 + React + Tailwind v4):**
+  - Session authentication with multi-key rate limiting (per account+IP, per IP and global), **TOTP 2FA (RFC 6238)** with 8 single-use recovery codes and a `/mfa-challenge` flow, session rotation and Inertia `EncryptHistory`.
+  - Multi-project and multi-environment management (`prod`, `staging`, `dev`) with per-owner isolation (cross-tenant attempts return `404`) and **flag promotion between environments** (`dev -> staging -> prod`) with a configuration preview, a `flag.promoted` log entry and instant Redis sync.
+  - API keys generated with a CSPRNG (`crypto/rand`, 256 bits). Only the SHA-256 hash is stored in PostgreSQL, and the raw key is shown once via Inertia flash.
+  - **Signed webhooks (`HMAC-SHA256`):** async queue delivery (`DeliverWebhookJob`) with an `X-FlagForge-Signature: t=<ts>,v1=<hex>` header, secret encrypted at rest (`crypt.EncryptString`) and SSRF protection (HTTPS only, rejection of internal hosts and of non-canonical numeric IP notation such as `2130706433` or `0x7f.1`, private/loopback/link-local/CGNAT blocking in the dialer and no redirects).
+  - **Audit log with `before`/`after` diff and one-click rollback, with confirmation** (restores the flag's previous state and republishes the snapshot to Redis).
+  - **Durable Workflows (`workflows/progressive_rollout.go`):** advance the percentage rollout in steps (e.g. `10% -> 25% -> 50% -> 100%`), sleep between steps without blocking goroutines (`run.Sleep`) and **abort back to 0% automatically** if the error rate reported in `evaluation_metrics` exceeds the configured threshold.
+  - **Bilingual UI (PT-BR / EN) + guided tour:** the whole app in Portuguese (default) and English with an instant language switch on every screen (validation messages, toasts and audit events from the server are translated too, and the starter workspace is created in the language chosen at sign-up), KPIs refreshed automatically every 10s, an interactive spotlight tour (`driver.js`), an SVG ring chart plus a **24h stacked bar chart (hourly)** in Quotas, and a burst/latency visualizer with `cURL | TypeScript SDK` snippets in the playground.
+  - **Live Playground + W3C Trace Context:** an authenticated proxy that checks the current operator owns the API key, propagates or generates the `traceparent` header (OpenTelemetry) and fires single evaluations and bursts at the Rust engine, showing `X-Cache-Layer` (`l1`, `redis`, `postgres`), latency, the deterministic bucket and live `429 Too Many Requests`.
 
-- **Data Plane / Evaluation Engine (`eval-engine/` — Laravel for Rust / Tokio + Axum):**
-  - Endpoints `POST /api/v1/evaluate`, `POST /api/v1/evaluate/batch` (até 50 flags em 1 chamada), `POST /api/v1/telemetry/error` e `GET /api/v1/health`.
-  - **Cache L1 em memória + invalidação via Redis Pub/Sub:** mantém `Arc<EnvironmentSnapshot>` em `RwLock<HashMap>` (TTL de segurança de 30s) invalidado em tempo real pelo canal `flagforge:snapshots:invalidated`, com fallback automático para Redis e PostgreSQL, expondo a camada atendida via header `X-Cache-Layer` e campo JSON `cache_layer`.
-  - **Avaliação 100% determinística (`SHA-256(flag_key:user_id)`):** o mesmo usuário sempre cai no mesmo bucket percentual e na mesma variação A/B multivariada sem estado local.
-  - **Rate Limit (RPM) + Quota Mensal atômicos em 1 script Redis Lua:** zero race condition sob rajadas concorrentes, retornando headers `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-Quota-Limit`, `X-Quota-Used`, `X-Snapshot-Version`, `X-Cache-Layer` e `Retry-After` (`429`, com os segundos que faltam para a janela de 1 minuto virar).
-  - **Telemetria assíncrona via Filas (`jobs/record_telemetry.rs`):** grava hits, bloqueios (`429`) e erros reportados em `evaluation_metrics` fora do caminho crítico da requisição HTTP.
+- **Data Plane / Evaluation Engine (`eval-engine/`, Laravel for Rust / Tokio + Axum):**
+  - Endpoints `POST /api/v1/evaluate`, `POST /api/v1/evaluate/batch` (up to 50 flags per call), `POST /api/v1/telemetry/error` and `GET /api/v1/health`.
+  - **In-memory L1 cache + Redis Pub/Sub invalidation:** keeps `Arc<EnvironmentSnapshot>` in a `RwLock<HashMap>` (30s safety TTL), invalidated in real time through the `flagforge:snapshots:invalidated` channel, with automatic fallback to Redis and PostgreSQL. The serving layer is exposed in the `X-Cache-Layer` header and the `cache_layer` JSON field.
+  - **Fully deterministic evaluation (`SHA-256(flag_key:user_id)`):** the same user always lands in the same percentage bucket and the same multivariate A/B variation, with no local state.
+  - **Atomic rate limit (RPM) + monthly quota in a single Redis Lua script:** no race conditions under concurrent bursts. Responses carry `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-Quota-Limit`, `X-Quota-Used`, `X-Snapshot-Version`, `X-Cache-Layer` and `Retry-After` (`429`, with the seconds left until the 1-minute window rolls over).
+  - **Async telemetry via queues (`jobs/record_telemetry.rs`):** records hits, blocks (`429`) and reported errors in `evaluation_metrics` outside the HTTP request's critical path.
 
-- **SDK Oficial (`sdks/js/` — `@flagforge/sdk`):**
-  - Cliente JavaScript/TypeScript zero-dependências (ESM + declarações `.d.ts`) com `evaluate`, `evaluateBatch`, `reportError`, propagação opcional de `traceparent` e testes unitários em `node:test`.
+- **Official SDK (`sdks/js/`, `@flagforge/sdk`):**
+  - Zero-dependency JavaScript/TypeScript client (ESM + `.d.ts` declarations) with `evaluate`, `evaluateBatch`, `reportError`, optional `traceparent` propagation and unit tests in `node:test`.
 
-## Estrutura do Monorepo
+## Monorepo Layout
 
 ```text
 flagforge/
 ├── control-plane/      # Laravel for Go + Inertia React/TypeScript (:8000)
 ├── eval-engine/        # Laravel for Rust / Tokio + Axum (:8001)
-├── sdks/js/            # SDK oficial @flagforge/sdk (JS/TS zero-dependências)
-├── benchmarks/         # Scripts k6 e Node.js para carga e prova de atomicidade
-├── docker-compose.yml  # PostgreSQL 17 + Redis 7 (bind 127.0.0.1, hardened)
-├── Makefile            # Atalhos de infra, dev, testes, build e benchmark
-└── .env.example        # Variáveis de ambiente do Docker Compose
+├── sdks/js/            # Official @flagforge/sdk (zero-dependency JS/TS)
+├── benchmarks/         # k6 and Node.js load and atomicity scripts
+├── docker-compose.yml  # PostgreSQL 17 + Redis 7 (bound to 127.0.0.1, hardened)
+├── Makefile            # Shortcuts for infra, dev, tests, build and benchmarks
+└── .env.example        # Docker Compose environment variables
 ```
 
-## Requisitos
+Each service has its own README: [Control Plane](control-plane/README.md) · [Evaluation Engine](eval-engine/README.md).
+
+## Requirements
 
 - Go `1.27+`
-- Rust `1.99+` (testado com `1.100.1`)
-- Laravel CLI unificada (`curl -fsSL https://laravel.com/install.sh | sh`)
+- Rust `1.99+` (tested with `1.100.1`)
+- Unified Laravel CLI (`curl -fsSL https://laravel.com/install.sh | sh`)
 - Node.js `22+`
 - Docker + Docker Compose
 
-## Como Rodar Localmente
+## Running Locally
 
-1. **Subir PostgreSQL e Redis:**
+1. **Start PostgreSQL and Redis:**
    ```bash
    cp .env.example .env
-   # Edite POSTGRES_PASSWORD e REDIS_PASSWORD no .env
+   # Set POSTGRES_PASSWORD and REDIS_PASSWORD in .env
    make up
    ```
 
-2. **Configurar `.env` dos serviços** (`control-plane/.env` e `eval-engine/.env`) apontando `DATABASE_URL` e `REDIS_URL` para o Docker local, então rodar migrations e seed:
+2. **Configure each service's `.env`** (`control-plane/.env` and `eval-engine/.env`) with `DATABASE_URL` and `REDIS_URL` pointing at the local Docker services, then run migrations and seed:
    ```bash
    make migrate
    make seed
    ```
-   O comando `make seed` cria o usuário demo (`demo@flagforge.dev`), um projeto inicial (`Acme SaaS`) com 3 flags (`ai-checkout`, `pricing-experiment`, `legacy-export-v1`) e grava a senha gerada e as API Keys locais em `control-plane/storage/app/demo-credentials.txt` (permissão `0600`, gitignored), exibindo apenas prefixos mascarados no terminal.
+   `make seed` creates the demo user (`demo@flagforge.dev`) and a starter project (`Acme SaaS`) with 3 flags (`ai-checkout`, `pricing-experiment`, `legacy-export-v1`). It writes the generated password and the local API keys to `control-plane/storage/app/demo-credentials.txt` (mode `0600`, gitignored) and prints only masked prefixes in the terminal.
 
-3. **Rodar os dois serviços em terminais separados:**
+3. **Run both services in separate terminals:**
    ```bash
-   # Terminal 1 — Control Plane (Laravel Go + Vite + Queue/Workflow Worker em :8000)
+   # Terminal 1: Control Plane (Laravel Go + Vite + queue/workflow worker on :8000)
    make dev-go
 
-   # Terminal 2 — Evaluation Engine (Laravel Rust + Telemetry Worker em :8001)
+   # Terminal 2: Evaluation Engine (Laravel Rust + telemetry worker on :8001)
    make dev-rust
    ```
 
-4. **Acessar o painel:** abra `http://127.0.0.1:8000`, faça login (ou crie uma nova conta em `/register` para provisionar um workspace completo na hora) e teste as flags na aba **Motor Rust ao Vivo** (**Live Rust Engine** em inglês).
+4. **Open the dashboard:** go to `http://127.0.0.1:8000`, sign in (or create an account at `/register` to provision a full workspace instantly) and try the flags in the **Live Rust Engine** tab.
 
-## Deploy em Produção (Fly.io + Neon + Upstash)
+## Production Deploy (Fly.io + Neon + Upstash)
 
-O repositório já inclui `Dockerfile` multi-stage e `fly.toml` para ambos os serviços na região `gru` (São Paulo), com o Control Plane chamando o motor via HTTPS (`https://flagforge-eval-engine.fly.dev`), o que acorda a máquina quando o auto-stop a desligou.
+The repository ships a multi-stage `Dockerfile` and a `fly.toml` for both services in the `gru` region (São Paulo). The Control Plane calls the engine over HTTPS (`https://flagforge-eval-engine.fly.dev`), which wakes the machine up when auto-stop has shut it down.
 
-Siga o passo a passo completo em [docs/DEPLOY_FLY.md](docs/DEPLOY_FLY.md).
+Follow the full guide in [docs/DEPLOY_FLY.md](docs/DEPLOY_FLY.md).
 
-## Testes Automatizados
+## Automated Tests
 
 ```bash
 make test
 ```
 
-Executa em sequência:
-- **Control Plane (Go):** `go vet`, feature tests HTTP (auth, throttling de login, CRUD/toggle/rollback de flags, isolamento cross-tenant 404, rotação de API key com invalidação de snapshot) e testes de **Durable Workflows** com time-travel (`workflowtest.Start` + `client.Travel`, cobrindo avanço completo e auto-abort por taxa de erro), além de `tsc --noEmit` e `vp build`.
-- **Evaluation Engine (Rust):** `cargo clippy --all-targets -- -D warnings` e integration tests HTTP cobrindo autenticação por API Key, regras de segmentação, kill switch, bucketing A/B determinístico, enforcement de rate limit/quota (`429`), avaliação em lote e persistência do job `RecordTelemetry`.
+Runs, in order:
+- **Control Plane (Go):** `go vet`, HTTP feature tests (auth, login throttling, flag CRUD/toggle/rollback, cross-tenant 404 isolation, API key rotation with snapshot invalidation) and **Durable Workflow** tests with time travel (`workflowtest.Start` + `client.Travel`, covering a full advance and the error-rate auto-abort), plus `tsc --noEmit` and `vp build`.
+- **Evaluation Engine (Rust):** `cargo clippy --all-targets -- -D warnings` and HTTP integration tests covering API key authentication, segmentation rules, kill switch, deterministic A/B bucketing, rate limit/quota enforcement (`429`), batch evaluation and `RecordTelemetry` job persistence.
 
-## Benchmarks e Prova de Concorrência
+## Benchmarks and Concurrency Proof
 
-Com o `eval-engine` rodando em `:8001` e a API Key do ambiente `prod`:
+With `eval-engine` running on `:8001` and the `prod` environment API key:
 
 ```bash
-# Runner em Node.js (throughput + prova de atomicidade de 35 requisições paralelas contra limite 20 RPM)
-make bench API_KEY=ff_prod_sua_chave_aqui
+# Node.js runner (throughput + atomicity proof: 35 parallel requests against a 20 RPM limit)
+make bench API_KEY=ff_prod_your_key_here
 
-# Ou com k6
-API_KEY=ff_prod_sua_chave_aqui k6 run benchmarks/evaluate.js
+# Or with k6
+API_KEY=ff_prod_your_key_here k6 run benchmarks/evaluate.js
 ```
 
-### Resultados Medidos Localmente
+### Local Results
 
-Medições obtidas em Ubuntu 26.04 x86_64 com Docker local (PostgreSQL 17 + Redis 7), rodando o binário release do **Laravel Rust** (`eval-engine`) sob 32 workers concorrentes em Node.js (`benchmarks/run.mjs`), incluindo leitura do snapshot no Redis, execução do script Lua atômico de RPM/quota mensal e enfileiramento assíncrono do job `RecordTelemetry`:
+Measured on Ubuntu 26.04 x86_64 with local Docker (PostgreSQL 17 + Redis 7), running the **Laravel Rust** release binary (`eval-engine`) under 32 concurrent Node.js workers (`benchmarks/run.mjs`). Each request reads the snapshot from Redis, runs the atomic RPM/monthly quota Lua script and enqueues the `RecordTelemetry` job:
 
-| Métrica | Valor medido |
+| Metric | Measured value |
 | --- | --- |
-| Throughput (`POST /api/v1/evaluate`, 1.000 reqs, 32 concorrentes) | **2.581 req/s** (`0.39s` total, 100% HTTP `200`) |
-| Latência p50 / p95 / p99 | **11,08 ms** / **22,00 ms** / **44,68 ms** |
-| Rajada paralela de atomicidade (35 reqs simultâneas, limite 20 RPM) | **20 `200 OK` / 15 `429`** (zero race condition) |
-| Upsert de telemetria no worker Rust (`RecordTelemetry`) | **~1,3 ms / job** |
-| Binário compilado (Go Control Plane vs Rust Eval Engine release) | **37 MB** (build `1,7s`) vs **74 MB** (incremental `~1,5s`) |
-| Memória RSS observada em execução | **30,8 MB** (Go) / **69,9 MB** (Rust sob carga) |
+| Throughput (`POST /api/v1/evaluate`, 1,000 reqs, 32 concurrent) | **2,581 req/s** (`0.39s` total, 100% HTTP `200`) |
+| Latency p50 / p95 / p99 | **11.08 ms** / **22.00 ms** / **44.68 ms** |
+| Parallel atomicity burst (35 simultaneous reqs, 20 RPM limit) | **20 `200 OK` / 15 `429`** (no race condition) |
+| Telemetry upsert in the Rust worker (`RecordTelemetry`) | **~1.3 ms / job** |
+| Compiled binary (Go Control Plane vs Rust Eval Engine release) | **37 MB** (`1.7s` build) vs **74 MB** (`~1.5s` incremental) |
+| Observed RSS memory | **30.8 MB** (Go) / **69.9 MB** (Rust under load) |
 
-## Decisões de Segurança
+## Security Decisions
 
-- API Keys geradas com CSPRNG (`crypto/rand`, 256 bits) e persistidas exclusivamente como hash SHA-256; credenciais de seed local gravadas em arquivo `0600` fora do git.
-- Isolamento multi-tenant no Control Plane, inclusive no proxy `/playground/evaluate` (valida que o hash SHA-256 da API key pertence a um ambiente do operador autenticado, retornando `404` caso contrário e sem vazar URLs internas em erros `502`).
-- Superfície mínima nos dois planos: sem endpoint `GET /api/version`, sem canais de broadcast starter abertos, e `eval-engine` estritamente headless (sem rotas web, sessão ou Inertia).
-- Proteção contra brute force em endpoints de credencial com rate limiting multi-chave (login, cadastro e API key inválida), senha com no mínimo 8 caracteres, maiúscula, minúscula, número e símbolo (checklist ao vivo no cadastro), triagem de senhas comuns/derivadas do e-mail e fronteira explícita de `TRUSTED_PROXIES` em Go e Rust (sem aceitar `*`).
-- Headers de segurança (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy` e `HSTS` em HTTPS), templates `.env.example` com `APP_DEBUG=false` e `SESSION_ENCRYPT=true`, `statement_timeout=5000ms` e script de provisionamento de role PostgreSQL `flagforge_app` com menor privilégio.
-- CORS explícito por allowlist via `CORS_ALLOWED_ORIGINS` no Evaluation Engine; playground proxy usa apenas `EVAL_ENGINE_URL` configurada no servidor (sem SSRF e sem seguir redirects).
-- Containers Docker pinados por digest SHA-256, executando sem root (`70:70` e `999:999`), `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, bind restrito a `127.0.0.1` e GitHub Actions pinadas por SHA completo de 40 caracteres.
+- API keys generated with a CSPRNG (`crypto/rand`, 256 bits) and stored only as SHA-256 hashes. Local seed credentials are written to a `0600` file outside git.
+- Multi-tenant isolation in the Control Plane, including the `/playground/evaluate` proxy (it checks that the API key's SHA-256 hash belongs to one of the authenticated operator's environments, returns `404` otherwise and never leaks internal URLs in `502` errors).
+- Minimal surface on both planes: no `GET /api/version` endpoint, no open starter broadcast channels, and a strictly headless `eval-engine` (no web routes, session or Inertia).
+- Brute-force protection on credential endpoints with multi-key rate limiting (login, sign-up and invalid API key), a password policy of at least 8 characters with uppercase, lowercase, number and symbol (live checklist at sign-up), screening of common and email-derived passwords, and an explicit `TRUSTED_PROXIES` boundary in Go and Rust (`*` is not accepted).
+- Security headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy` and `HSTS` over HTTPS), `.env.example` templates with `APP_DEBUG=false` and `SESSION_ENCRYPT=true`, `statement_timeout=5000ms` and a provisioning script for a least-privilege `flagforge_app` PostgreSQL role.
+- Explicit CORS allowlist via `CORS_ALLOWED_ORIGINS` in the Evaluation Engine. The playground proxy only uses the server-side `EVAL_ENGINE_URL` (no SSRF, no redirects followed).
+- Docker images pinned by SHA-256 digest, running as non-root (`70:70` and `999:999`), `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, bound to `127.0.0.1`, and GitHub Actions pinned to full 40-character SHAs.
 
-## Contribuindo
+## Contributing
 
-Contribuições são bem-vindas. Antes de abrir um pull request, leia:
+Contributions are welcome. Before opening a pull request, please read:
 
-- [Guia de Contribuição](CONTRIBUTING.md)
-- [Código de Conduta](CODE_OF_CONDUCT.md)
-- [Política de Segurança](SECURITY.md)
+- [Contributing Guide](CONTRIBUTING.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Security Policy](SECURITY.md)
 
-## Licença
+## License
 
-Distribuído sob a licença **MIT**. Veja [LICENSE](LICENSE) para mais detalhes.
+Distributed under the **MIT** license. See [LICENSE](LICENSE) for details.
