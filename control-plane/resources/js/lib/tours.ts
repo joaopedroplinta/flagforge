@@ -150,7 +150,7 @@ export const TOURS: Record<Locale, Record<TourId, TourStep[]>> = {
                 target: 'playground-actions',
                 title: 'Avaliar 1x ou testar rajada 429',
                 description:
-                    'Use Avaliar 1x para inspecionar uma decisão ou clique em Rajada x15 no plano free para disparar chamadas em sequência e ver o bloqueio atômico HTTP 429.',
+                    'Use Avaliar 1x para inspecionar uma decisão ou clique em Rajada x25 no plano free para disparar chamadas em sequência e ver o bloqueio atômico HTTP 429.',
                 side: 'top',
             },
             {
@@ -288,7 +288,7 @@ export const TOURS: Record<Locale, Record<TourId, TourStep[]>> = {
                 target: 'playground-actions',
                 title: 'Evaluate once or test HTTP 429 bursts',
                 description:
-                    'Click Evaluate once for a single decision or Burst x15 on the free plan to observe atomic HTTP 429 throttling live.',
+                    'Click Evaluate once for a single decision or Burst x25 on the free plan to observe atomic HTTP 429 throttling live.',
                 side: 'top',
             },
             {

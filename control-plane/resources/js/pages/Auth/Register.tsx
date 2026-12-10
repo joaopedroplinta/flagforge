@@ -1,15 +1,25 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { ArrowRight, Check, Eye, EyeSlash } from '@phosphor-icons/react';
+import { ArrowRight, Check, Circle, Eye, EyeSlash } from '@phosphor-icons/react';
 import { useState } from 'react';
 
 import { BrandMark } from '@/components/BrandMark';
 import { LanguageToggle } from '@/components/LanguageToggle';
 import { useLocale } from '@/i18n/LocaleContext';
 
+// Mirrors the server rule: rule.Password.Min(8).MixedCase().Numbers().Symbols().
+const passwordChecks = (pw: string) => ({
+    length: [...pw].length >= 8,
+    mixedCase: /\p{Lu}/u.test(pw) && /\p{Ll}/u.test(pw),
+    number: /\p{N}/u.test(pw),
+    symbol: /[\p{P}\p{S}\s]/u.test(pw),
+});
+
 export default function Register() {
-    const { t } = useLocale();
+    const { locale, t, ts } = useLocale();
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirm, setShowConfirm] = useState(false);
+    const [password, setPassword] = useState('');
+    const checks = passwordChecks(password);
 
     return (
         <>
@@ -35,10 +45,7 @@ export default function Register() {
                         <p className="text-sm leading-relaxed text-[#A3AEC6]">{t.auth.sideBody}</p>
                         <ul className="space-y-3 pt-2">
                             {t.auth.sidePoints.map((pt) => (
-                                <li
-                                    key={pt}
-                                    className="flex items-start gap-2.5 text-sm text-[#D6DDF0]"
-                                >
+                                <li key={pt} className="flex items-start gap-2.5 text-sm text-[#D6DDF0]">
                                     <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] bg-white/10 text-[#FB923C]">
                                         <Check size={12} weight="bold" aria-hidden="true" />
                                     </span>
@@ -73,13 +80,12 @@ export default function Register() {
                             <h1 className="font-display text-2xl font-bold tracking-[-0.03em] text-[var(--ad-ink)]">
                                 {t.auth.register.title}
                             </h1>
-                            <p className="mt-1.5 text-sm text-[var(--ad-ink-muted)]">
-                                {t.auth.register.subtitle}
-                            </p>
+                            <p className="mt-1.5 text-sm text-[var(--ad-ink-muted)]">{t.auth.register.subtitle}</p>
 
                             <Form action="/register" method="post" className="mt-6 space-y-4">
                                 {({ errors, processing }) => (
                                     <>
+                                        <input type="hidden" name="locale" value={locale} />
                                         <div className="space-y-1.5">
                                             <label
                                                 htmlFor="name"
@@ -98,7 +104,7 @@ export default function Register() {
                                             />
                                             {errors.name && (
                                                 <p className="text-xs font-medium text-[var(--ad-danger)]">
-                                                    {errors.name}
+                                                    {ts(errors.name)}
                                                 </p>
                                             )}
                                         </div>
@@ -121,7 +127,7 @@ export default function Register() {
                                             />
                                             {errors.email && (
                                                 <p className="text-xs font-medium text-[var(--ad-danger)]">
-                                                    {errors.email}
+                                                    {ts(errors.email)}
                                                 </p>
                                             )}
                                         </div>
@@ -141,36 +147,59 @@ export default function Register() {
                                                         type={showPassword ? 'text' : 'password'}
                                                         autoComplete="new-password"
                                                         required
-                                                        minLength={12}
+                                                        minLength={8}
+                                                        value={password}
+                                                        onChange={(e) => setPassword(e.target.value)}
+                                                        aria-describedby="password-rules"
                                                         className="w-full min-h-[42px] rounded-[8px] border border-[var(--ad-border-strong)] bg-[var(--ad-surface)] py-2 pl-3.5 pr-11 text-sm text-[var(--ad-ink)] placeholder:text-[var(--ad-ink-muted)]/60 focus:border-[var(--ad-accent)]"
-                                                        placeholder={
-                                                            t.auth.register.passwordPlaceholder
-                                                        }
+                                                        placeholder={t.auth.register.passwordPlaceholder}
                                                     />
                                                     <button
                                                         type="button"
                                                         onClick={() => setShowPassword((v) => !v)}
                                                         aria-label={
-                                                            showPassword
-                                                                ? t.common.hidePassword
-                                                                : t.common.showPassword
+                                                            showPassword ? t.common.hidePassword : t.common.showPassword
                                                         }
                                                         aria-pressed={showPassword}
                                                         className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-[6px] text-[var(--ad-ink-muted)] hover:bg-[var(--ad-bg)] hover:text-[var(--ad-ink)] cursor-pointer"
                                                     >
                                                         {showPassword ? (
-                                                            <EyeSlash
-                                                                size={16}
-                                                                aria-hidden="true"
-                                                            />
+                                                            <EyeSlash size={16} aria-hidden="true" />
                                                         ) : (
                                                             <Eye size={16} aria-hidden="true" />
                                                         )}
                                                     </button>
                                                 </div>
+                                                <ul
+                                                    id="password-rules"
+                                                    className="grid grid-cols-1 gap-x-4 gap-y-1 pt-1 sm:grid-cols-2"
+                                                >
+                                                    {(Object.keys(checks) as Array<keyof typeof checks>).map((rule) => (
+                                                        <li
+                                                            key={rule}
+                                                            className={`flex items-center gap-1.5 text-xs transition-colors ${
+                                                                checks[rule]
+                                                                    ? 'text-[var(--ad-ok)]'
+                                                                    : 'text-[var(--ad-ink-muted)]'
+                                                            }`}
+                                                        >
+                                                            {checks[rule] ? (
+                                                                <Check size={12} weight="bold" aria-hidden="true" />
+                                                            ) : (
+                                                                <Circle size={12} aria-hidden="true" />
+                                                            )}
+                                                            <span>
+                                                                {t.auth.register.passwordRules[rule]}
+                                                                <span className="sr-only">
+                                                                    {checks[rule] ? ' ✓' : ''}
+                                                                </span>
+                                                            </span>
+                                                        </li>
+                                                    ))}
+                                                </ul>
                                                 {errors.password && (
                                                     <p className="text-xs font-medium text-[var(--ad-danger)]">
-                                                        {errors.password}
+                                                        {ts(errors.password)}
                                                     </p>
                                                 )}
                                             </div>
@@ -189,28 +218,21 @@ export default function Register() {
                                                         type={showConfirm ? 'text' : 'password'}
                                                         autoComplete="new-password"
                                                         required
-                                                        minLength={12}
+                                                        minLength={8}
                                                         className="w-full min-h-[42px] rounded-[8px] border border-[var(--ad-border-strong)] bg-[var(--ad-surface)] py-2 pl-3.5 pr-11 text-sm text-[var(--ad-ink)] placeholder:text-[var(--ad-ink-muted)]/60 focus:border-[var(--ad-accent)]"
-                                                        placeholder={
-                                                            t.auth.register.confirmPlaceholder
-                                                        }
+                                                        placeholder={t.auth.register.confirmPlaceholder}
                                                     />
                                                     <button
                                                         type="button"
                                                         onClick={() => setShowConfirm((v) => !v)}
                                                         aria-label={
-                                                            showConfirm
-                                                                ? t.common.hidePassword
-                                                                : t.common.showPassword
+                                                            showConfirm ? t.common.hidePassword : t.common.showPassword
                                                         }
                                                         aria-pressed={showConfirm}
                                                         className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-[6px] text-[var(--ad-ink-muted)] hover:bg-[var(--ad-bg)] hover:text-[var(--ad-ink)] cursor-pointer"
                                                     >
                                                         {showConfirm ? (
-                                                            <EyeSlash
-                                                                size={16}
-                                                                aria-hidden="true"
-                                                            />
+                                                            <EyeSlash size={16} aria-hidden="true" />
                                                         ) : (
                                                             <Eye size={16} aria-hidden="true" />
                                                         )}
@@ -224,9 +246,7 @@ export default function Register() {
                                             disabled={processing}
                                             className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] bg-[var(--ad-accent)] px-4 text-sm leading-6 font-semibold text-white hover:bg-[var(--ad-accent-hover)] whitespace-nowrap disabled:opacity-50 cursor-pointer"
                                         >
-                                            {processing
-                                                ? t.auth.register.submitting
-                                                : t.auth.register.submit}
+                                            {processing ? t.auth.register.submitting : t.auth.register.submit}
                                             <ArrowRight size={15} weight="bold" aria-hidden="true" />
                                         </button>
                                     </>
@@ -235,10 +255,7 @@ export default function Register() {
 
                             <p className="mt-6 border-t border-[var(--ad-border)] pt-5 text-center text-sm text-[var(--ad-ink-muted)]">
                                 {t.auth.register.switchPrompt}{' '}
-                                <Link
-                                    href="/login"
-                                    className="font-semibold text-[var(--ad-accent)] hover:underline"
-                                >
+                                <Link href="/login" className="font-semibold text-[var(--ad-accent)] hover:underline">
                                     {t.auth.register.switchLink}
                                 </Link>
                             </p>

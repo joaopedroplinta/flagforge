@@ -20,7 +20,7 @@ func TestProgressiveRolloutAdvancesThroughStepsAndCompletes(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 
-	created, err := actions.SeedStarterWorkspace(client.Context(), &user, "wf-happy-saas")
+	created, err := actions.SeedStarterWorkspace(client.Context(), &user, "wf-happy-saas", "en")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestProgressiveRolloutAbortsWhenErrorRateExceedsThreshold(t *testing.T) {
 	client := tests.New(t)
 	user := client.Create(factories.User)
 
-	created, err := actions.SeedStarterWorkspace(client.Context(), &user, "wf-abort-saas")
+	created, err := actions.SeedStarterWorkspace(client.Context(), &user, "wf-abort-saas", "en")
 	if err != nil {
 		t.Fatal(err)
 	}

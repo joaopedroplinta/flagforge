@@ -14,6 +14,8 @@ export interface Translations {
         signIn: string;
         createWorkspace: string;
         signOut: string;
+        confirmRollback: (id: number) => string;
+        confirmDeleteFlag: (key: string) => string;
         cancel: string;
         close: string;
         save: string;
@@ -187,6 +189,7 @@ export interface Translations {
             emailPlaceholder: string;
             passwordLabel: string;
             passwordPlaceholder: string;
+            passwordRules: { length: string; mixedCase: string; number: string; symbol: string };
             confirmLabel: string;
             confirmPlaceholder: string;
             submit: string;
@@ -321,7 +324,7 @@ export interface Translations {
             missingKeyError: string;
             proxyError: string;
             evaluateOnce: string;
-            burst15: string;
+            burst: string;
             running: string;
             latestResponse: string;
             emptyResponse: string;
@@ -405,6 +408,10 @@ export const translations: Record<Locale, Translations> = {
             signIn: 'Entrar',
             createWorkspace: 'Criar workspace',
             signOut: 'Sair',
+            confirmRollback: (id: number) =>
+                `Reverter a mudança do evento #${id}? O snapshot será republicado no Redis imediatamente.`,
+            confirmDeleteFlag: (key: string) =>
+                `Excluir a flag ${key}? Clientes que a avaliarem passarão a receber flag_not_found.`,
             cancel: 'Cancelar',
             close: 'Fechar',
             save: 'Salvar',
@@ -543,7 +550,8 @@ export const translations: Record<Locale, Translations> = {
             capabilities: {
                 eyebrow: 'Núcleo de Engenharia',
                 title: 'Quatro garantias que não quebram sob carga real.',
-                subtitle: 'Cada componente foi implementado e verificado ponta a ponta entre Go, Rust, PostgreSQL e Redis.',
+                subtitle:
+                    'Cada componente foi implementado e verificado ponta a ponta entre Go, Rust, PostgreSQL e Redis.',
                 items: [
                     {
                         key: '01 / BUCKETING',
@@ -621,7 +629,7 @@ export const translations: Record<Locale, Translations> = {
                     },
                     {
                         q: 'Como testar o limite 429 diretamente pela interface?',
-                        a: 'Dentro do painel, abra a aba Motor Rust ao Vivo, informe a chave do ambiente (ou rotacione para preencher automaticamente), selecione o plano free e clique em Rajada x15 para visualizar cada resposta HTTP 200 e 429 em tempo real.',
+                        a: 'Dentro do painel, abra a aba Motor Rust ao Vivo, informe a chave do ambiente (ou rotacione para preencher automaticamente), selecione o plano free e clique em Rajada x25 para visualizar cada resposta HTTP 200 e 429 em tempo real.',
                     },
                 ],
             },
@@ -660,14 +668,19 @@ export const translations: Record<Locale, Translations> = {
             },
             register: {
                 title: 'Criar seu workspace',
-                subtitle:
-                    'Provisiona um projeto inicial com chaves prod, staging e dev prontas para o motor Rust.',
+                subtitle: 'Provisiona um projeto inicial com chaves prod, staging e dev prontas para o motor Rust.',
                 nameLabel: 'Nome completo',
                 namePlaceholder: 'Ada Lovelace',
                 emailLabel: 'E-mail corporativo',
                 emailPlaceholder: 'ada@acme.dev',
                 passwordLabel: 'Senha',
-                passwordPlaceholder: 'Mínimo de 12 caracteres',
+                passwordPlaceholder: 'Crie uma senha forte',
+                passwordRules: {
+                    length: 'Pelo menos 8 caracteres',
+                    mixedCase: 'Maiúscula e minúscula',
+                    number: 'Um número',
+                    symbol: 'Um símbolo (ex: ! @ # $)',
+                },
                 confirmLabel: 'Confirmar senha',
                 confirmPlaceholder: 'Repita a senha',
                 submit: 'Criar workspace',
@@ -749,8 +762,7 @@ export const translations: Record<Locale, Translations> = {
                 abWeights: 'Pesos A/B Multivariados',
                 targetingRules: 'Regras de Segmentação (avaliadas de cima para baixo)',
                 addRule: 'Adicionar regra',
-                noRules:
-                    'Sem regras de segmentação. As requisições seguem direto para o percentual global de rollout.',
+                noRules: 'Sem regras de segmentação. As requisições seguem direto para o percentual global de rollout.',
                 ruleAttrPlaceholder: 'plan / region / tenant_id',
                 ruleValuesPlaceholder: 'pro, enterprise',
                 ruleVarPlaceholder: 'variação',
@@ -804,11 +816,10 @@ export const translations: Record<Locale, Translations> = {
                 tenantIdLabel: 'Tenant ID (chave da quota)',
                 attrKeyLabel: 'Chave de atributo extra',
                 attrValueLabel: 'Valor do atributo extra',
-                missingKeyError:
-                    'Cole a chave de API do ambiente (ou rotacione a chave em Quotas e Chave API).',
+                missingKeyError: 'Cole a chave de API do ambiente (ou rotacione a chave em Quotas e Chave API).',
                 proxyError: 'Não foi possível alcançar o proxy do playground no Control Plane.',
                 evaluateOnce: 'Avaliar 1x',
-                burst15: 'Rajada x15 (testar 429)',
+                burst: 'Rajada x25 (testar 429)',
                 running: 'Executando...',
                 latestResponse: 'Última resposta do Motor Rust',
                 emptyResponse:
@@ -909,7 +920,7 @@ export const translations: Record<Locale, Translations> = {
                         checklist: [
                             'Informe a chave de API do ambiente, escolha uma flag e um plano (ex.: free com limite de 20 RPM).',
                             'Clique em Avaliar 1x para ver o JSON completo e o comando cURL equivalente pronto para copiar.',
-                            'Clique em Rajada x15 (ou duas vezes seguidas) para disparar chamadas em sequência e ver o HTTP 429 atômico.',
+                            'Clique em Rajada x25 para disparar chamadas em sequência e ver o HTTP 429 atômico.',
                         ],
                         tryIt: 'Teste mudar o plano de free para enterprise e veja a regra de segmentação responder na hora.',
                     },
@@ -948,7 +959,7 @@ export const translations: Record<Locale, Translations> = {
                         title: 'Dicas rápidas — Motor Rust ao Vivo',
                         points: [
                             'Por segurança, o proxy só aceita chaves de API pertencentes a ambientes do seu próprio workspace.',
-                            'Mude User ID para ver o bucketing determinístico SHA-256 ou use Rajada x15 no plano free para testar HTTP 429.',
+                            'Mude User ID para ver o bucketing determinístico SHA-256 ou use Rajada x25 no plano free para testar HTTP 429.',
                             'O bloco cURL abaixo atualiza automaticamente com seus parâmetros para integração direta em serviços externos.',
                         ],
                     },
@@ -980,6 +991,10 @@ export const translations: Record<Locale, Translations> = {
             signIn: 'Sign in',
             createWorkspace: 'Create workspace',
             signOut: 'Sign out',
+            confirmRollback: (id: number) =>
+                `Revert the change from event #${id}? The snapshot is republished to Redis immediately.`,
+            confirmDeleteFlag: (key: string) =>
+                `Delete flag ${key}? Clients evaluating it will start receiving flag_not_found.`,
             cancel: 'Cancel',
             close: 'Close',
             save: 'Save',
@@ -1196,7 +1211,7 @@ export const translations: Record<Locale, Translations> = {
                     },
                     {
                         q: 'How can I verify HTTP 429 throttling directly from the UI?',
-                        a: 'Inside the dashboard, open the Live Rust Engine tab, paste or rotate your environment key, select the free plan, and run Burst x15 to inspect real-time HTTP 200 and 429 responses.',
+                        a: 'Inside the dashboard, open the Live Rust Engine tab, paste or rotate your environment key, select the free plan, and run Burst x25 to inspect real-time HTTP 200 and 429 responses.',
                     },
                 ],
             },
@@ -1242,7 +1257,13 @@ export const translations: Record<Locale, Translations> = {
                 emailLabel: 'Work email',
                 emailPlaceholder: 'ada@acme.dev',
                 passwordLabel: 'Password',
-                passwordPlaceholder: 'At least 12 characters',
+                passwordPlaceholder: 'Create a strong password',
+                passwordRules: {
+                    length: 'At least 8 characters',
+                    mixedCase: 'Upper and lowercase',
+                    number: 'One number',
+                    symbol: 'One symbol (e.g. ! @ # $)',
+                },
                 confirmLabel: 'Confirm password',
                 confirmPlaceholder: 'Repeat password',
                 submit: 'Create workspace',
@@ -1378,11 +1399,10 @@ export const translations: Record<Locale, Translations> = {
                 tenantIdLabel: 'Tenant ID (quota key)',
                 attrKeyLabel: 'Extra attribute key',
                 attrValueLabel: 'Extra attribute value',
-                missingKeyError:
-                    'Paste your environment API key (or rotate the key in Quotas & API Key).',
+                missingKeyError: 'Paste your environment API key (or rotate the key in Quotas & API Key).',
                 proxyError: 'Could not reach the Control Plane playground proxy.',
                 evaluateOnce: 'Evaluate once',
-                burst15: 'Burst x15 (test 429)',
+                burst: 'Burst x25 (test 429)',
                 running: 'Running...',
                 latestResponse: 'Latest Rust Engine Response',
                 emptyResponse:
@@ -1483,7 +1503,7 @@ export const translations: Record<Locale, Translations> = {
                         checklist: [
                             'Paste your environment API key, pick a flag, and choose a tenant plan (e.g. free at 20 RPM).',
                             'Click Evaluate once to inspect the full JSON payload and the ready-to-copy cURL snippet.',
-                            'Click Burst x15 (or run it twice) to trigger rapid requests and observe atomic HTTP 429 throttling.',
+                            'Click Burst x25 (or run it twice) to trigger rapid requests and observe atomic HTTP 429 throttling.',
                         ],
                         tryIt: 'Switch Tenant plan from free to enterprise to watch targeting rules evaluate live.',
                     },
@@ -1522,7 +1542,7 @@ export const translations: Record<Locale, Translations> = {
                         title: 'Quick guide — Live Rust Engine',
                         points: [
                             'For tenant isolation, the proxy only forwards API keys belonging to environments in your own workspace.',
-                            'Change User ID to verify deterministic SHA-256 bucketing, or click Burst x15 on free to trigger HTTP 429.',
+                            'Change User ID to verify deterministic SHA-256 bucketing, or click Burst x25 on free to trigger HTTP 429.',
                             'The cURL preview below stays in sync with your inputs for direct integration testing.',
                         ],
                     },

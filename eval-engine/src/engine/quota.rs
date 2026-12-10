@@ -15,14 +15,13 @@ local rpm_limit = tonumber(ARGV[1])
 local mo_limit = tonumber(ARGV[2])
 local rl_ttl = tonumber(ARGV[3])
 local mo_ttl = tonumber(ARGV[4])
+local window_left = tonumber(ARGV[5])
 
 local rpm_cur = tonumber(redis.call("GET", rl_key) or "0")
 local mo_cur = tonumber(redis.call("GET", mo_key) or "0")
 
 if rpm_cur >= rpm_limit then
-    local ttl = redis.call("TTL", rl_key)
-    if ttl < 1 then ttl = 60 end
-    return {0, 1, rpm_cur, mo_cur, ttl}
+    return {0, 1, rpm_cur, mo_cur, window_left}
 end
 
 if mo_cur >= mo_limit then
@@ -95,6 +94,8 @@ pub async fn check_and_consume(
             .arg(quota.monthly_quota)
             .arg(120)
             .arg(35 * 24 * 3600)
+            // Fixed one-minute window: blocked callers may retry when the minute rolls over.
+            .arg(60 - now.timestamp().as_second().rem_euclid(60))
             .await;
 
         if let Ok(vals) = reply

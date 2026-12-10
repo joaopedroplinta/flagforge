@@ -64,6 +64,14 @@ func ValidateWebhookURL(raw string) (string, error) {
 		if isBlockedWebhookAddr(addr) {
 			return "", errors.New("webhook URL cannot target private, loopback, or link-local IPs")
 		}
+		return parsed.String(), nil
+	}
+	// Not a canonical IP, so it must be a domain name. This rejects numeric
+	// shorthands such as 2130706433, 127.1 or 0x7f.1 that resolvers map to IPs.
+	labels := strings.Split(host, ".")
+	tld := labels[len(labels)-1]
+	if len(labels) < 2 || strings.Trim(tld, "0123456789") == "" || strings.HasPrefix(tld, "0x") {
+		return "", errors.New("webhook URL must use a public domain name or IP address")
 	}
 	return parsed.String(), nil
 }

@@ -7,7 +7,7 @@ import { LanguageToggle } from '@/components/LanguageToggle';
 import { useLocale } from '@/i18n/LocaleContext';
 
 export default function Login() {
-    const { t } = useLocale();
+    const { t, ts } = useLocale();
     const [showPassword, setShowPassword] = useState(false);
 
     return (
@@ -97,7 +97,7 @@ export default function Login() {
                                             />
                                             {errors.email && (
                                                 <p className="text-xs font-medium text-[var(--ad-danger)]">
-                                                    {errors.email}
+                                                    {ts(errors.email)}
                                                 </p>
                                             )}
                                         </div>
@@ -139,7 +139,7 @@ export default function Login() {
                                             </div>
                                             {errors.password && (
                                                 <p className="text-xs font-medium text-[var(--ad-danger)]">
-                                                    {errors.password}
+                                                    {ts(errors.password)}
                                                 </p>
                                             )}
                                         </div>

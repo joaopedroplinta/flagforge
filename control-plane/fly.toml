@@ -25,6 +25,7 @@ primary_region = 'gru'
   REDIS_DB = '0'
   REDIS_CACHE_DB = '0'
   INERTIA_SSR = 'false'
+  TRUSTED_PROXIES = '172.16.0.0/12'
   EVAL_ENGINE_URL = 'https://flagforge-eval-engine.fly.dev'
   ENABLE_EMBEDDED_WORKER = 'true'
 

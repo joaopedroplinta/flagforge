@@ -67,7 +67,7 @@ func database(ctx context.Context) error {
 		return err
 	}
 
-	created, err := actions.SeedStarterWorkspace(ctx, &user, "acme-saas")
+	created, err := actions.SeedStarterWorkspace(ctx, &user, "acme-saas", "pt-BR")
 	if err != nil {
 		return err
 	}
