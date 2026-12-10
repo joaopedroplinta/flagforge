@@ -1,15 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import {
-    ArrowRight,
-    CaretDown,
-    Check,
-    Cpu,
-    Database,
-    GitBranch,
-    Lightning,
-    List,
-    X,
-} from '@phosphor-icons/react';
+import { ArrowRight, CaretDown, Check, Cpu, Database, GitBranch, Lightning, List, X } from '@phosphor-icons/react';
 import { m } from 'motion/react';
 import { useEffect, useState } from 'react';
 
@@ -86,7 +76,7 @@ export default function Welcome({ laravelVersion, evalEngineUrl }: Props) {
 
     // Compute live simulated Rust engine response (deterministic bucket 34 for user-42)
     const userBucket = 34;
-    const isQuotaBlocked = simPlan === 'free' && simExhausted;
+    const isQuotaBlocked = simExhausted;
     const evalStatus = isQuotaBlocked ? 429 : 200;
     const evalVariation = !simEnabled
         ? 'false'
@@ -104,14 +94,11 @@ export default function Welcome({ laravelVersion, evalEngineUrl }: Props) {
             : userBucket < simRollout
               ? `${t.welcome.hero.stageReasonRollout} (${userBucket} < ${simRollout})`
               : `bucket ${userBucket} >= ${simRollout} -> default`;
-    const evalQuotaDisplay =
-        simPlan === 'free'
-            ? isQuotaBlocked
-                ? '0 / 20 RPM'
-                : '14 / 20 RPM'
-            : simPlan === 'pro'
-              ? '286 / 300 RPM'
-              : '4.991 / 5.000 RPM';
+    const evalQuotaDisplay = {
+        free: isQuotaBlocked ? '20 / 20 RPM' : '14 / 20 RPM',
+        pro: isQuotaBlocked ? '300 / 300 RPM' : '286 / 300 RPM',
+        enterprise: isQuotaBlocked ? '5.000 / 5.000 RPM' : '4.991 / 5.000 RPM',
+    }[simPlan];
 
     const cleanEngineHost = evalEngineUrl.replace(/^https?:\/\//, '');
     const selectedNode = t.welcome.topology.nodes[activeNode];
@@ -136,39 +123,22 @@ export default function Welcome({ laravelVersion, evalEngineUrl }: Props) {
                         </Link>
 
                         <nav
-                            aria-label={
-                                locale === 'pt-BR' ? 'Navegação principal' : 'Primary navigation'
-                            }
+                            aria-label={locale === 'pt-BR' ? 'Navegação principal' : 'Primary navigation'}
                             className="hidden items-center gap-7 text-[13px] font-medium text-[#A9B2C5] lg:flex"
                         >
-                            <a
-                                href="#arquitetura"
-                                className="hover:text-white whitespace-nowrap"
-                            >
+                            <a href="#arquitetura" className="hover:text-white whitespace-nowrap">
                                 {t.welcome.nav.architecture}
                             </a>
-                            <a
-                                href="#fluxos"
-                                className="hover:text-white whitespace-nowrap"
-                            >
+                            <a href="#fluxos" className="hover:text-white whitespace-nowrap">
                                 {t.welcome.nav.workflows}
                             </a>
-                            <a
-                                href="#recursos"
-                                className="hover:text-white whitespace-nowrap"
-                            >
+                            <a href="#recursos" className="hover:text-white whitespace-nowrap">
                                 {t.welcome.nav.capabilities}
                             </a>
-                            <a
-                                href="#benchmarks"
-                                className="hover:text-white whitespace-nowrap"
-                            >
+                            <a href="#benchmarks" className="hover:text-white whitespace-nowrap">
                                 {t.welcome.nav.benchmarks}
                             </a>
-                            <a
-                                href="#faq"
-                                className="hover:text-white whitespace-nowrap"
-                            >
+                            <a href="#faq" className="hover:text-white whitespace-nowrap">
                                 {t.welcome.nav.faq}
                             </a>
                         </nav>
@@ -195,9 +165,7 @@ export default function Welcome({ laravelVersion, evalEngineUrl }: Props) {
                                 type="button"
                                 onClick={() => setMobileMenuOpen((v) => !v)}
                                 aria-expanded={mobileMenuOpen}
-                                aria-label={
-                                    mobileMenuOpen ? t.common.closeMenu : t.common.openMenu
-                                }
+                                aria-label={mobileMenuOpen ? t.common.closeMenu : t.common.openMenu}
                                 className="inline-flex h-11 w-11 items-center justify-center rounded-[8px] border border-white/15 text-white lg:hidden cursor-pointer"
                             >
                                 {mobileMenuOpen ? <X size={18} /> : <List size={18} />}
@@ -290,9 +258,7 @@ export default function Welcome({ laravelVersion, evalEngineUrl }: Props) {
                                     className="mt-5 font-display text-[clamp(2.05rem,4.05vw,3.45rem)] font-bold leading-[1.07] tracking-[-0.035em] text-white"
                                 >
                                     <span className="block">{t.welcome.hero.titleLine1}</span>
-                                    <span className="block text-[#9DA9C6]">
-                                        {t.welcome.hero.titleLine2}
-                                    </span>
+                                    <span className="block text-[#9DA9C6]">{t.welcome.hero.titleLine2}</span>
                                 </m.h1>
 
                                 <p className="mx-auto mt-4 max-w-[60ch] text-[15px] leading-relaxed text-[#A5B0C7] sm:text-base">
@@ -375,9 +341,7 @@ export default function Welcome({ laravelVersion, evalEngineUrl }: Props) {
                                             >
                                                 <span
                                                     className={`h-2 w-2 rounded-full ${
-                                                        simEnabled
-                                                            ? 'bg-[var(--ad-ok)]'
-                                                            : 'bg-[var(--ad-ink-muted)]'
+                                                        simEnabled ? 'bg-[var(--ad-ok)]' : 'bg-[var(--ad-ink-muted)]'
                                                     }`}
                                                 />
                                                 {simEnabled
@@ -406,19 +370,13 @@ export default function Welcome({ laravelVersion, evalEngineUrl }: Props) {
                                                 max={100}
                                                 step={5}
                                                 value={simRollout}
-                                                onChange={(e) =>
-                                                    setSimRollout(Number(e.target.value))
-                                                }
+                                                onChange={(e) => setSimRollout(Number(e.target.value))}
                                                 className="w-full accent-[var(--ad-accent)] cursor-pointer"
                                             />
-                                            <div
-                                                className="grid grid-cols-20 gap-1 pt-0.5"
-                                                aria-hidden="true"
-                                            >
+                                            <div className="grid grid-cols-20 gap-1 pt-0.5" aria-hidden="true">
                                                 {Array.from({ length: 20 }).map((_, idx) => {
                                                     const threshold = (idx + 1) * 5;
-                                                    const active =
-                                                        simEnabled && threshold <= simRollout;
+                                                    const active = simEnabled && threshold <= simRollout;
                                                     return (
                                                         <span
                                                             key={idx}
@@ -444,37 +402,30 @@ export default function Welcome({ laravelVersion, evalEngineUrl }: Props) {
                                                     aria-label={t.welcome.hero.stagePlanLabel}
                                                     className="inline-flex rounded-[8px] border border-[var(--ad-border)] bg-[var(--ad-bg)] p-0.5"
                                                 >
-                                                    {(['free', 'pro', 'enterprise'] as const).map(
-                                                        (p) => (
-                                                            <button
-                                                                key={p}
-                                                                type="button"
-                                                                onClick={() => {
-                                                                    setSimPlan(p);
-                                                                    if (p !== 'free') {
-                                                                        setSimExhausted(false);
-                                                                    }
-                                                                }}
-                                                                aria-pressed={simPlan === p}
-                                                                className={`min-h-[34px] rounded-[6px] px-3 font-mono text-xs font-medium cursor-pointer ${
-                                                                    simPlan === p
-                                                                        ? 'bg-[var(--ad-surface)] text-[var(--ad-ink)] shadow-xs'
-                                                                        : 'text-[var(--ad-ink-muted)] hover:text-[var(--ad-ink)]'
-                                                                }`}
-                                                            >
-                                                                {p}
-                                                            </button>
-                                                        ),
-                                                    )}
+                                                    {(['free', 'pro', 'enterprise'] as const).map((p) => (
+                                                        <button
+                                                            key={p}
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setSimPlan(p);
+                                                                setSimExhausted(false);
+                                                            }}
+                                                            aria-pressed={simPlan === p}
+                                                            className={`min-h-[34px] rounded-[6px] px-3 font-mono text-xs font-medium cursor-pointer ${
+                                                                simPlan === p
+                                                                    ? 'bg-[var(--ad-surface)] text-[var(--ad-ink)] shadow-xs'
+                                                                    : 'text-[var(--ad-ink-muted)] hover:text-[var(--ad-ink)]'
+                                                            }`}
+                                                        >
+                                                            {p}
+                                                        </button>
+                                                    ))}
                                                 </div>
                                             </div>
 
                                             <button
                                                 type="button"
-                                                onClick={() => {
-                                                    setSimPlan('free');
-                                                    setSimExhausted((v) => !v);
-                                                }}
+                                                onClick={() => setSimExhausted((v) => !v)}
                                                 aria-pressed={isQuotaBlocked}
                                                 className={`h-9 rounded-[8px] border px-3 font-mono text-[13px] font-medium whitespace-nowrap cursor-pointer ${
                                                     isQuotaBlocked
@@ -529,9 +480,7 @@ export default function Welcome({ laravelVersion, evalEngineUrl }: Props) {
                                                 <dt className="text-[10px] uppercase tracking-wider text-[#8C98B4]">
                                                     {t.welcome.hero.stageReason}
                                                 </dt>
-                                                <dd className="mt-1 text-xs text-[#E7E1D8]">
-                                                    {evalReason}
-                                                </dd>
+                                                <dd className="mt-1 text-xs text-[#E7E1D8]">{evalReason}</dd>
                                             </div>
                                             <div className="col-span-2 border-t border-white/10 pt-3 flex items-center justify-between">
                                                 <span className="text-[10px] uppercase tracking-wider text-[#8C98B4]">
@@ -549,10 +498,7 @@ export default function Welcome({ laravelVersion, evalEngineUrl }: Props) {
                     </section>
 
                     {/* SECTION 2: Interactive 3-Node Split-Plane Live Patch */}
-                    <section
-                        id="arquitetura"
-                        className="mx-auto max-w-7xl px-5 py-16 lg:px-10 lg:py-20"
-                    >
+                    <section id="arquitetura" className="mx-auto max-w-7xl px-5 py-16 lg:px-10 lg:py-20">
                         <div className="max-w-2xl">
                             <h2 className="font-display text-3xl font-bold tracking-[-0.03em] text-[var(--ad-ink)] sm:text-4xl">
                                 {t.welcome.topology.title}
@@ -589,9 +535,7 @@ export default function Welcome({ laravelVersion, evalEngineUrl }: Props) {
                                             <div className="flex w-full items-center justify-between">
                                                 <span
                                                     className={`inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider ${
-                                                        active
-                                                            ? 'text-[#FB923C]'
-                                                            : 'text-[var(--ad-ink-muted)]'
+                                                        active ? 'text-[#FB923C]' : 'text-[var(--ad-ink-muted)]'
                                                     }`}
                                                 >
                                                     <Icon size={14} weight="bold" aria-hidden="true" />
@@ -599,9 +543,7 @@ export default function Welcome({ laravelVersion, evalEngineUrl }: Props) {
                                                 </span>
                                                 <span
                                                     className={`font-mono text-xs tabular-nums ${
-                                                        active
-                                                            ? 'text-[#BAC5DE]'
-                                                            : 'text-[var(--ad-ink-muted)]'
+                                                        active ? 'text-[#BAC5DE]' : 'text-[var(--ad-ink-muted)]'
                                                     }`}
                                                 >
                                                     {node.port}
@@ -747,10 +689,7 @@ export default function Welcome({ laravelVersion, evalEngineUrl }: Props) {
                     </section>
 
                     {/* SECTION 4: Architectural 2x2 Matrix with Corner Ticks */}
-                    <section
-                        id="recursos"
-                        className="mx-auto max-w-7xl px-5 py-16 lg:px-10 lg:py-20"
-                    >
+                    <section id="recursos" className="mx-auto max-w-7xl px-5 py-16 lg:px-10 lg:py-20">
                         <div className="max-w-2xl">
                             <p className="font-mono text-xs font-semibold uppercase tracking-[0.16em] text-[var(--ad-accent)]">
                                 {t.welcome.capabilities.eyebrow}
@@ -794,12 +733,8 @@ export default function Welcome({ laravelVersion, evalEngineUrl }: Props) {
                             <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start">
                                 <div className="lg:col-span-5 space-y-5">
                                     <h2 className="font-display text-3xl font-bold leading-[1.12] tracking-[-0.03em] sm:text-4xl">
-                                        <span className="text-white">
-                                            {t.welcome.benchmarks.titleLead}{' '}
-                                        </span>
-                                        <span className="text-[#96A2BD]">
-                                            {t.welcome.benchmarks.titleMuted}
-                                        </span>
+                                        <span className="text-white">{t.welcome.benchmarks.titleLead} </span>
+                                        <span className="text-[#96A2BD]">{t.welcome.benchmarks.titleMuted}</span>
                                     </h2>
                                     <p className="text-sm leading-relaxed text-[#9AA5BE]">
                                         {t.welcome.benchmarks.footnote}
@@ -813,12 +748,8 @@ export default function Welcome({ laravelVersion, evalEngineUrl }: Props) {
                                             className="grid grid-cols-1 gap-3 py-5 sm:grid-cols-12 sm:items-center"
                                         >
                                             <div className="sm:col-span-7 space-y-1">
-                                                <p className="text-sm font-semibold text-white">
-                                                    {metric.label}
-                                                </p>
-                                                <p className="text-xs text-[#98A4BD]">
-                                                    {metric.detail}
-                                                </p>
+                                                <p className="text-sm font-semibold text-white">{metric.label}</p>
+                                                <p className="text-xs text-[#98A4BD]">{metric.detail}</p>
                                             </div>
                                             <div className="sm:col-span-5 sm:text-right space-y-2">
                                                 <p className="font-mono text-2xl font-bold tracking-tight text-white tabular-nums">
@@ -842,10 +773,7 @@ export default function Welcome({ laravelVersion, evalEngineUrl }: Props) {
                     </section>
 
                     {/* SECTION 6: Technical FAQ */}
-                    <section
-                        id="faq"
-                        className="mx-auto max-w-7xl px-5 py-16 lg:px-10 lg:py-20"
-                    >
+                    <section id="faq" className="mx-auto max-w-7xl px-5 py-16 lg:px-10 lg:py-20">
                         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
                             <div className="lg:col-span-4 space-y-2.5">
                                 <h2 className="font-display text-3xl font-bold tracking-[-0.03em] text-[var(--ad-ink)]">
@@ -898,9 +826,7 @@ export default function Welcome({ laravelVersion, evalEngineUrl }: Props) {
                                 <h2 className="font-display text-2xl font-bold tracking-[-0.03em] sm:text-3xl">
                                     {t.welcome.footer.ctaHeadline}
                                 </h2>
-                                <p className="text-sm text-[#9CA7C0]">
-                                    {t.welcome.footer.ctaSub}
-                                </p>
+                                <p className="text-sm text-[#9CA7C0]">{t.welcome.footer.ctaSub}</p>
                             </div>
                             <div className="flex flex-wrap items-center gap-3">
                                 <Link
@@ -922,9 +848,7 @@ export default function Welcome({ laravelVersion, evalEngineUrl }: Props) {
                         <div className="grid grid-cols-1 gap-8 py-10 text-sm sm:grid-cols-2 lg:grid-cols-4">
                             <div className="space-y-3">
                                 <BrandMark tone="light" />
-                                <p className="text-xs leading-relaxed text-[#9CA7C0]">
-                                    {t.welcome.footer.stackNote}
-                                </p>
+                                <p className="text-xs leading-relaxed text-[#9CA7C0]">{t.welcome.footer.stackNote}</p>
                             </div>
 
                             <div className="space-y-2.5">

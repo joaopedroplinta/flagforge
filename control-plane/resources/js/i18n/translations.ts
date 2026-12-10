@@ -461,7 +461,7 @@ export const translations: Record<Locale, Translations> = {
                 stageReasonRule: 'regra: plan == enterprise',
                 stageReasonRollout: 'bucket sha256 <= rollout',
                 stageReasonDisabled: 'flag desabilitada (kill switch)',
-                stageReasonQuota: 'limite free excedido (HTTP 429)',
+                stageReasonQuota: 'limite de RPM do plano excedido (HTTP 429)',
                 stageInteractiveHint: 'Ajuste o switch, o percentual ou o plano para testar a regra ao vivo.',
             },
             topology: {
@@ -1044,7 +1044,7 @@ export const translations: Record<Locale, Translations> = {
                 stageReasonRule: 'rule: plan == enterprise',
                 stageReasonRollout: 'sha256 bucket <= rollout',
                 stageReasonDisabled: 'flag disabled (kill switch)',
-                stageReasonQuota: 'free limit exceeded (HTTP 429)',
+                stageReasonQuota: 'plan RPM limit exceeded (HTTP 429)',
                 stageInteractiveHint: 'Toggle the switch, rollout slider, or tenant plan to test evaluation live.',
             },
             topology: {
