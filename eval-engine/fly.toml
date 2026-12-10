@@ -1,5 +1,6 @@
 # Fly.io configuration for FlagForge Evaluation Engine (Laravel for Rust / Tokio + Axum)
-# Deployed in gru (Sao Paulo) and reachable privately via http://flagforge-eval-engine.internal:8001
+# Deployed in gru (Sao Paulo). The control plane calls it over https://flagforge-eval-engine.fly.dev:
+# going through Fly Proxy wakes the machine when auto_stop_machines has stopped it.
 
 app = 'flagforge-eval-engine'
 primary_region = 'gru'
@@ -36,6 +37,8 @@ primary_region = 'gru'
     grace_period = '10s'
     method = 'GET'
     path = '/api/v1/health'
+    [http_service.checks.headers]
+      Host = 'flagforge-eval-engine.fly.dev'
 
 [[vm]]
   memory = '256mb'

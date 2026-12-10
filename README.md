@@ -109,7 +109,7 @@ flagforge/
 
 ## Deploy em Produção (Fly.io + Neon + Upstash)
 
-O repositório já inclui `Dockerfile` multi-stage e `fly.toml` para ambos os serviços na região `gru` (São Paulo), comunicando-se via rede privada WireGuard (`http://flagforge-eval-engine.internal:8001`).
+O repositório já inclui `Dockerfile` multi-stage e `fly.toml` para ambos os serviços na região `gru` (São Paulo), com o Control Plane chamando o motor via HTTPS (`https://flagforge-eval-engine.fly.dev`), o que acorda a máquina quando o auto-stop a desligou.
 
 Siga o passo a passo completo em [docs/DEPLOY_FLY.md](docs/DEPLOY_FLY.md).
 
